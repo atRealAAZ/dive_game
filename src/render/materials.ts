@@ -56,6 +56,8 @@ export const G = {
   uPLc: { value: Array.from({ length: PL }, () => col()) },
   uGlow: { value: 1 },
   uDark: { value: new THREE.Vector4(0, 9999, 0, 1) },
+  /** 0..1: de Dover is dichtbij. Kleur loopt uit de wereld weg en planten trekken zich terug. */
+  uGloom: { value: 0 },
   uWave: { value: new THREE.Vector4(0, 0, 0, -1) },
 };
 
@@ -73,7 +75,7 @@ const VERT = /* glsl */ `
 #include <common>
 #include <skinning_pars_vertex>
 attribute vec3 color; attribute float aGlow;
-uniform float uTime; uniform vec3 uPlayer;
+uniform float uTime; uniform vec3 uPlayer; uniform float uGloom; uniform vec4 uDark;
 varying vec3 vC; varying float vG; varying vec3 vW; varying vec3 vN; varying vec2 vAO; varying float vReact; varying vec3 vL;
 #ifdef TERRAIN
 attribute vec2 aAO;
@@ -118,6 +120,7 @@ void main(){
     #ifdef SWAY
       // planten vlak voor de camera krimpen weg in plaats van het beeld te vullen
       float isc = length(instanceMatrix[1].xyz); wp.xyz = mix(instanceMatrix[3].xyz, wp.xyz, smoothstep(0.7 * isc, 2.2 * isc + 0.9, distance(cameraPosition, base)));
+      wp.xyz = mix(instanceMatrix[3].xyz, wp.xyz, 1.0 - min(1.0, uGloom * 1.15) * 0.93 * smoothstep(74.0, 40.0, distance(base, uDark.xyz)));
     #endif
   #else
     vec3 base = modelMatrix[3].xyz;
@@ -144,8 +147,8 @@ void main(){
 const FRAG = /* glsl */ `
 ${WATER_GLSL}
 uniform vec3 uAmbUp, uAmbDown, uLampP, uLampD, uLampC, uPlayer; uniform float uCaus, uGlow;
-uniform vec4 uPL[${PL}]; uniform vec3 uPLc[${PL}]; uniform vec4 uDark, uWave;
-uniform vec3 uHi; uniform float uGlowMul; uniform float uSky; uniform float uAlpha;
+uniform vec4 uPL[${PL}]; uniform vec3 uPLc[${PL}]; uniform vec4 uDark, uWave; uniform float uGloom;
+uniform vec3 uHi; uniform float uGlowMul; uniform float uSky; uniform float uAlpha; uniform float uDis;
 varying vec3 vC; varying float vG; varying vec3 vW; varying vec3 vN; varying vec2 vAO; varying float vReact; varying vec3 vL;
 #ifdef ROCKY
 vec3 bump(vec3 p, vec3 n, float s, float k, out vec2 t){
@@ -161,6 +164,12 @@ void main(){
   vec3 toC = cameraPosition - vW; float dist = length(toC); vec3 v = toC / dist;
   #ifdef DOUBLE
     if (dot(n, v) < 0.0) n = -n;
+  #endif
+  #ifdef HOLLOW
+    // natte, gerimpelde huid; bij het oplossen brandt hij weg in randen van licht
+    vec2 hq = vL.zy * 0.11 + vL.x * 0.07; float hn = texture2D(uNoise, hq).r * 0.65 + texture2D(uNoise, hq * 3.7).g * 0.35;
+    float edge = 0.0; if (uDis > 0.0) { float c = hn - mix(0.1, 0.95, uDis); if (c < 0.0) discard; edge = smoothstep(0.045, 0.0, c); }
+    vec4 hb = texture2D(uNoise, vL.zy * 0.42 + vL.x * 0.2), hc = texture2D(uNoise, vL.xz * 0.5); n = normalize(n + (vec3(0.0, hb.b, hb.a) - vec3(0.0, 0.5, 0.5)) * 0.9 + (vec3(hc.b, 0.0, hc.a) - vec3(0.5, 0.0, 0.5)) * 0.6);
   #endif
   vec3 base = vC; float glow = vG; float ao = vAO.x, sky = vAO.y * uSky;
   #ifdef ROCKY
@@ -213,6 +222,9 @@ void main(){
     float at = max(0.0, 1.0 - pd / r); at *= at;
     L += uPLc[i] * at * max(dot(n, pv / max(pd, 0.01)) * 0.7 + 0.3, 0.0);
   }
+  #ifdef HOLLOW
+    L *= 0.62;
+  #endif
   vec3 c = base * L;
   float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   c += fr * (uFogUp * 0.30 * ao + uLampC * cone * 0.03) * (0.4 + base);
@@ -223,11 +235,22 @@ void main(){
   // eigen licht
   float g = glow * uGlowMul * uGlow;
   g *= 1.0 + vReact * 1.6;
-  g *= smoothstep(uDark.w * 0.45, uDark.w, distance(vW, uDark.xyz)) * 0.94 + 0.06;
+  #ifndef OWN
+    g *= smoothstep(uDark.w * 0.45, uDark.w, distance(vW, uDark.xyz)) * 0.94 + 0.06;
+  #endif
   if (uWave.w >= 0.0) { float wd = distance(vW, uWave.xyz); g *= 1.0 + 0.45 * smoothstep(uWave.w, uWave.w - 25.0, wd); c += vC * 2.5 * exp(-abs(wd - uWave.w) * 0.14) * step(vW.y, -280.0); }
   c += base * g * 1.75;
   c += uHi * (0.12 + fr * 1.6);
+  #ifdef HOLLOW
+    c += fr * vec3(0.16, 0.20, 0.42) * 0.55 + edge * mix(vec3(1.0, 0.55, 0.2), vec3(0.6, 0.95, 1.0), hc.r) * 2.2;
+  #endif
+  #ifndef OWN
+    c = mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))) * vec3(0.62, 0.74, 0.92), uGloom * 0.82);
+  #endif
   float fog = fogAmt(dist);
+  #ifdef HOLLOW
+    fog = max(fog, clamp(-uDis, 0.0, 1.0));
+  #endif
   // licht dringt door de mist heen
   float fogE = fog * (1.0 - 0.35 * clamp(g, 0.0, 1.0));
   vec3 w = waterCol(-v);
@@ -241,7 +264,7 @@ void main(){
 
 export interface MatOpts {
   terrain?: boolean; stone?: boolean; inst?: boolean; swim?: [number, number, number, number]; pulse?: number;
-  sway?: [number, number, number]; double?: boolean; shiny?: boolean; jelly?: boolean; sky?: number; glow?: number;
+  sway?: [number, number, number]; double?: boolean; shiny?: boolean; jelly?: boolean; sky?: number; glow?: number; hollow?: boolean; own?: boolean;
 }
 export type UMat = THREE.ShaderMaterial & { uniforms: Record<string, THREE.IUniform> };
 
@@ -254,6 +277,8 @@ export function mat(o: MatOpts = {}): UMat {
   if (o.sway) defines.SWAY = '';
   if (o.double) defines.DOUBLE = '';
   if (o.shiny) defines.SHINY = '';
+  if (o.hollow) defines.HOLLOW = '';
+  if (o.own) defines.OWN = '';
   if (o.jelly) { defines.JELLY = ''; defines.DOUBLE = ''; }
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines,
@@ -262,7 +287,7 @@ export function mat(o: MatOpts = {}): UMat {
       ...G,
       uPhase: { value: 0 }, uSwim: { value: new THREE.Vector4(...(o.swim ?? [0, 0, 0, 0])) }, uPulse: { value: o.pulse ?? 0 }, uSpread: { value: 0 },
       uSway: { value: new THREE.Vector3(...(o.sway ?? [0, 0, 0])) },
-      uHi: { value: new THREE.Color(0, 0, 0) }, uGlowMul: { value: o.glow ?? 1 }, uSky: { value: o.sky ?? 1 }, uAlpha: { value: 1 },
+      uHi: { value: new THREE.Color(0, 0, 0) }, uGlowMul: { value: o.glow ?? 1 }, uSky: { value: o.sky ?? 1 }, uAlpha: { value: 1 }, uDis: { value: 0 },
     },
   });
   if (o.jelly) {

@@ -25,8 +25,9 @@ export class Diver {
   tier = 0; private bandGlow = [0, 0, 0];
   headYaw = 0; headPitch = 0;
 
+  private static cache: { body: THREE.BufferGeometry; bands: THREE.BufferGeometry[] } | null = null;
   constructor() {
-    const m = new Mesher(), b: Blob[] = [];
+    const m = new Mesher(), b: Blob[] = [], old = Diver.cache;
     const add = (q: Blob) => b.push(q);
     add({ a: [0, 0, -0.1], r: [0.155, 0.105, 0.16], c: SUIT2, bone: 0 });
     add({ a: [0, 0.0, 0.1], b: [0, 0.0, 0.22], r: 0.118, c: SUIT, bone: 1 });
@@ -42,7 +43,7 @@ export class Diver {
       add({ a: [s * 0.115, 0.012, -0.6], b: [s * 0.12, 0, -0.98], r: 0.06, r2: 0.038, c: SUIT2, bone: sh });
       add({ a: [s * 0.12, 0, -1.02], b: [s * 0.124, -0.012, -1.17], r: 0.046, r2: 0.036, c: WARM, bone: ft });
     }
-    m.sculpt(b, 0.026, { k: 0.05, paint: (p, c) => {
+    if (!old) m.sculpt(b, 0.026, { k: 0.05, paint: (p, c) => {
       // warme zijbiezen, zodat het silhouet altijd leesbaar blijft
       const side = Math.abs(p.x) > 0.13 && p.z > 0.2 && p.z < 0.5 && Math.abs(p.y + 0.005) < 0.022 && Math.abs(p.x) < 0.21;
       const leg = p.z < -0.2 && p.z > -0.9 && Math.abs(p.y) < 0.016 && Math.abs(p.x) > 0.135;
@@ -76,7 +77,7 @@ export class Diver {
     this.root.updateMatrixWorld(true);
     const sk = new THREE.Skeleton(bones);
     const mk = (g: THREE.BufferGeometry, mt: THREE.Material) => { const s = new THREE.SkinnedMesh(g, mt); s.frustumCulled = false; this.root.add(s); s.bind(sk, new THREE.Matrix4()); return s; };
-    this.body = mk(m.build(), mat({ double: true, shiny: true }));
+    const body = old?.body ?? m.build(); this.body = mk(body, mat({ own: true, double: true, shiny: true }));
 
     // lichtbanden: elk ontwaakt heiligdom voegt een laag toe aan het pak
     const ringAt = (q: Mesher, c: number[], r: number, bone: number, colr: number, ry = 1) => {
@@ -94,7 +95,7 @@ export class Diver {
       for (const e of [-1, 1]) g3.tube([v3(s * 0.124 + e * 0.052, 0, -1.12), v3(s * 0.124 + e * 0.112, 0.002, -1.8)], () => 0.009, { paint: 0xc79bff, glow: 1, bone: (_u, v) => { const q = v * 2.2; return q < 1 ? [a, f, q] : [f, t, clamp(q - 1)]; } }, 5, 14);
       g3.tube([v3(s * 0.145, 0.09, 0.0), v3(s * 0.16, 0.115, 0.3), v3(s * 0.09, 0.13, 0.56)], () => 0.008, { paint: 0xc79bff, glow: 1, bone: (_u, v) => [1, 2, smooth(0.2, 0.7, v)] }, 5, 12);
     }
-    this.bands = [g1, g2, g3].map((g) => { const s = mk(g.build(), mat({ double: true, glow: 0 })); s.visible = false; return s; });
+    const bg = old?.bands ?? [g1, g2, g3].map((g) => g.build()); Diver.cache = { body, bands: bg }; this.bands = bg.map((g) => { const s = mk(g, mat({ own: true, double: true, glow: 0 })); s.visible = false; return s; });
     this.ribbon = new Ribbon();
   }
   bone(n: string) { return this.bones[n]; }
@@ -170,7 +171,7 @@ export class Ribbon {
     const N = this.n * 2; const f = (k: number) => new THREE.BufferAttribute(new Float32Array(N * k), k);
     this.geo.setAttribute('position', f(3)); this.geo.setAttribute('normal', f(3)); this.geo.setAttribute('color', f(3)); this.geo.setAttribute('aGlow', f(1));
     const idx: number[] = []; for (let i = 0; i < this.n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
-    this.geo.setIndex(idx); this.mat = mat({ double: true });
+    this.geo.setIndex(idx); this.mat = mat({ own: true, double: true });
     this.mesh = new THREE.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false;
   }
   reset(a: THREE.Vector3) { this.p.forEach((v, i) => { v.copy(a); v.y -= i * 0.02; this.q[i].copy(v); }); }

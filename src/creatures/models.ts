@@ -11,6 +11,14 @@ const up = (u: number) => cos(u * TAU);                       // 1 = rug, -1 = b
 const band = (v: number, c: number, w: number, s = 0.012) => smooth(c - w - s, c - w, v) * (1 - smooth(c + w, c + w + s, v));
 
 export const MODELS: Record<string, () => Model> = {
+  /** Wat er van de Dover overblijft: een bleek visje van niets, met veel te grote ogen. */
+  dover() {
+    const m = new Mesher(), d = bend(0.12, 0.42), A = hex(0xf6e6d8), B = hex(0xe9b8b0);
+    m.body([[0.17, 0.02, 0.03, 0.03], [0.12, 0.062, 0.07, 0.066], [0.04, 0.066, 0.078, 0.074], [-0.07, 0.036, 0.05, 0.046], [-0.17, 0.014, 0.026, 0.024], [-0.21, 0.006, 0.02, 0.02]], { paint: (_u, v, p) => [mixRGB(A, B, clamp(noise3(p.x * 14, p.y * 14, p.z * 9) * 0.5 + v * 0.35)), 0.22], def: d }, 16, 22);
+    const f: { paint: Paint; def: Def } = { paint: (_u, v) => [mixRGB(B, hex(0xffffff), v), 0.22 + v * 0.3], def: d }; m.fin([0, 0.05, 0.03], [0, 0.03, -0.08], [0, 0.12, -0.03], [0, 0.08, -0.12], f, 5, 4); for (const s of [1, -1]) { m.fin([0, 0, -0.19], [0, s * 0.015, -0.205], [0, s * 0.02, -0.29], [0, s * 0.085, -0.32], f, 5, 5); m.fin([s * 0.05, -0.02, 0.05], [s * 0.045, -0.03, 0.01], [s * 0.13, -0.05, 0.0], [s * 0.11, -0.06, -0.05], f, 5, 4); }
+    m.eyes(0.052, 0.022, 0.115, 0.034, { iris: 0x141018 }); m.tube([v3(0, 0.07, 0.11), v3(0, 0.13, 0.15), v3(0, 0.12, 0.21)], () => 0.004, { paint: A, glow: 0.2 }, 5, 8); m.ball(0, 0.118, 0.215, 0.013, { paint: 0xffd9a0, glow: 1 }, 8, 6);
+    return { geo: m.build(), o: { swim: [0.35, 6, 0, 9], double: true }, size: 0.5 };
+  },
   clownvis() {
     const m = new Mesher(), d = bend(0.25, 0.6), O = hex(0xff7a1f), W = hex(0xfff6e8), K = hex(0x1a1210);
     const pt: Paint = (_u, v) => { let c = O; for (const [a, w] of [[0.27, 0.045], [0.56, 0.05], [0.86, 0.03]]) { c = mixRGB(c, K, band(v, a, w + 0.022)); c = mixRGB(c, W, band(v, a, w)); } return [c, 0.05]; };

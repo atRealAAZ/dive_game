@@ -46,6 +46,7 @@ export const SPECIES: Species[] = [
 export const GIANTS = [
   { id: 'witpunthaai', name: 'Oceanische witpunthaai', zone: 1, depth: '0 – 1.000 m', color: 0xc8d4d8, fact: 'Cirkelt eerst, twijfelt lang, en komt dan recht op je af.' },
   { id: 'reuzeninktvis', name: 'Reuzeninktvis', zone: 2, depth: '300 – 1.000 m', color: 0xff7a60, fact: 'Ogen zo groot als borden. Ze missen geen enkel licht.' },
+  { id: 'dover', name: 'De Dover', zone: 3, depth: '10.920 m', color: 0xffe9cf, clue: 'Er zwaait iemand bij het hart. Maar hier komt nooit iemand.', fact: 'Zo bang in het donker dat hij alle lichten bij zich hield. Nu houdt hij jou bij zich.' },
   { id: 'slaper', name: 'De Slaper', zone: 3, depth: '10.900 m', color: 0xcdf0ff, fact: 'Joeg niet op jou, maar op het licht dat van hem was.' },
 ];
 export const byId = Object.fromEntries(SPECIES.map((s) => [s.id, s]));

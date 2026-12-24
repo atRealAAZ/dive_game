@@ -41,7 +41,7 @@ export class Environment {
   surface: THREE.Mesh; dome: THREE.Mesh; rays: THREE.InstancedMesh; snow: THREE.Points; embers: THREE.Points;
   private rayMat; private snowMat; private emberMat;
   bubbles: Bubbles;
-  darken = 0;
+  darken = 0; gloom = 0;
 
   constructor(q: { snow: number }) {
     const su = { ...G, uDawn: this.dawn, uSunDir2: this.sun2 };
@@ -138,7 +138,7 @@ export class Environment {
     let i = 0; while (i < K.length - 2 && y < K[i + 1].y) i++;
     const a = K[i], b = K[i + 1], t = clamp((a.y - y) / (a.y - b.y));
     const mix = (c: THREE.Color, p: THREE.Color, q: THREE.Color, m = 1) => c.copy(p).lerp(q, t).multiplyScalar(m);
-    const dim = 1 - 0.55 * this.darken;
+    const dim = (1 - 0.55 * this.darken) * (1 - 0.86 * this.gloom);
     mix(G.uFogUp.value, a.up, b.up, dim); mix(G.uFogMid.value, a.mid, b.mid, dim); mix(G.uFogDown.value, a.down, b.down, dim);
     G.uFogD.value = lerp(a.d, b.d, t) * (1 + this.darken * 0.35);
     mix(G.uSunC.value, a.sc, b.sc, lerp(a.sun, b.sun, t));

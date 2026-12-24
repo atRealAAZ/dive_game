@@ -9,11 +9,13 @@ export interface SaveData {
   time: number;             // speeltijd in seconden
   rests: string[];           // rustpunten die al branden
   hints: string[];
+  foe: number;              // teruggewonnen lichten bij de Dover (4 = verslagen)
+  moments: string[];        // grote momenten die al zijn geweest
 }
 export interface Settings { sens: number; invertY: boolean; volume: number }
 
 export const freshSave = (): SaveData => ({
-  species: [], relics: [], shrines: 0, checkpoint: 'start', ended: false, time: 0, rests: [], hints: [],
+  species: [], relics: [], shrines: 0, checkpoint: 'start', ended: false, time: 0, rests: [], hints: [], foe: 0, moments: [],
 });
 
 function read<T extends object>(key: string, base: T): T {

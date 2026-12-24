@@ -9,6 +9,13 @@ const MOODS: Mood[] = [
   { root: 73.42, scale: [0, 2, 3, 7, 8, 12, 14], pad: 0.55, bright: 480, pluck: 0.42, noise: 0.35, type: 'sine' },          // D, donker
   { root: 82.41, scale: [0, 2, 6, 7, 11, 12, 14, 18], pad: 0.60, bright: 950, pluck: 0.65, noise: 0.28, type: 'triangle' },   // E lydisch: vreemd en wijd
 ];
+/**
+ * Het thema van de game: twee zinnen, in trappen van de toonladder en tellen. Elke zone kleurt het met een eigen ladder.
+ * Pas helemaal aan het slot komt de tweede zin thuis op de grondtoon; tot dan blijft hij hangen.
+ */
+const TA: [number, number][] = [[0, 1.5], [4, 0.5], [5, 1], [4, 1], [2, 1], [1, 3]], TB: [number, number][] = [[0, 1.5], [4, 0.5], [7, 1.5], [6, 0.5], [4, 1], [2, 1], [1, 3]];
+const MODES = [[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 1, 3, 5, 7, 8, 10], [0, 2, 4, 6, 7, 9, 11]], IONIAN = MODES[0], LOCRIAN = [0, 1, 3, 5, 6, 8, 10];
+const step7 = (mode: number[], d: number) => mode[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7);
 const LOUD = 1.9;
 const semi = (n: number) => Math.pow(2, n / 12);
 
@@ -16,8 +23,10 @@ export class Audio {
   end: AudioNode | null = null;
   ctx: AudioContext | null = null; private out!: GainNode; private wet!: GainNode; private music!: GainNode; private lp!: BiquadFilterNode; private noiseBuf!: AudioBuffer;
   private water!: { g: GainNode; f: BiquadFilterNode }; private drone!: { o: OscillatorNode[]; g: GainNode; f: BiquadFilterNode }; private dread!: { g: GainNode; f: BiquadFilterNode; o: OscillatorNode[] }; private swimN!: { g: GainNode; f: BiquadFilterNode };
-  private next = 0; private chord = 0; private plk = 4; private whale = 14; private beat = 0; private creak = 0; vol = 0.8; private quiet = 1; quietT = 1; private final_ = 0;
+  private next = 0; private chord = 0; private plk = 4; private whale = 14; private beat = 0; private creak = 0; vol = 0.8; private quiet = 1; quietT = 1;
   beatPulse = 0; ready = false;
+  /** Hoe ver je bent in deze zone (0..1): het thema krijgt er steeds een stem bij. */
+  progress = 0; private themeT = 16;
 
   start() {
     if (this.ctx) { void this.ctx.resume(); return; }
@@ -44,8 +53,8 @@ export class Audio {
     const c = this.ctx!, o = c.createOscillator(), e = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); if (glide) o.frequency.exponentialRampToValueAtTime(Math.max(18, f * glide), at + a + h + r);
     e.gain.setValueAtTime(0.0001, at); e.gain.linearRampToValueAtTime(g, at + a); e.gain.setValueAtTime(g, at + a + h); e.gain.exponentialRampToValueAtTime(0.0001, at + a + h + r); o.connect(e); let last: AudioNode = e; if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); e.connect(p); last = p; } last.connect(dst); o.start(at); o.stop(at + a + h + r + 0.05); return o;
   }
-  private puff(at: number, d: number, g: number, f0: number, f1: number, q = 1, type: BiquadFilterType = 'bandpass', wet = 0.2) {
-    const c = this.ctx!, s = c.createBufferSource(), f = c.createBiquadFilter(), e = c.createGain(); s.buffer = this.noiseBuf; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + d); e.gain.setValueAtTime(0.0001, at); e.gain.linearRampToValueAtTime(g, at + d * 0.3); e.gain.exponentialRampToValueAtTime(0.0001, at + d); s.connect(f).connect(e); e.connect(this.out); if (wet) { const w = c.createGain(); w.gain.value = wet; e.connect(w).connect(this.wet); } s.start(at, Math.random() * 1.5); s.stop(at + d + 0.05);
+  private puff(at: number, d: number, g: number, f0: number, f1: number, q = 1, type: BiquadFilterType = 'bandpass', wet = 0.2, pan = 0) {
+    const c = this.ctx!, s = c.createBufferSource(), f = c.createBiquadFilter(), e = c.createGain(); s.buffer = this.noiseBuf; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + d); e.gain.setValueAtTime(0.0001, at); e.gain.linearRampToValueAtTime(g, at + d * 0.3); e.gain.exponentialRampToValueAtTime(0.0001, at + d); s.connect(f).connect(e); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); e.connect(p); p.connect(this.out); } else e.connect(this.out); if (wet) { const w = c.createGain(); w.gain.value = wet; e.connect(w).connect(this.wet); } s.start(at, Math.random() * 1.5); s.stop(at + d + 0.05);
   }
   private pan(p?: THREE.Vector3, cam?: THREE.Camera) { if (!p || !cam) return 0; const v = p.clone().applyMatrix4(cam.matrixWorldInverse); return clamp(v.x / (Math.abs(v.z) + 6), -0.9, 0.9); }
 
@@ -60,12 +69,22 @@ export class Audio {
     if (t > this.next) {
       const pick = [[0, 2, 4], [1, 3, 5], [0, 3, 5], [2, 4, 6]][this.chord++ % 4], len = 9 + Math.random() * 4; this.next = t + len * 0.72; for (const i of pick) { const f = m.root * semi(m.scale[i % m.scale.length]) * (i > 4 ? 1 : 1); for (const d of [-0.18, 0.2]) this.tone(f * semi(d * 0.12), t + 0.05 + Math.random() * 1.2, len * 0.42, len * 0.1, len * 0.6, 0.030 * m.pad, m.type, this.music, d * 3); this.tone(f * 2, t + 1.5 + Math.random() * 2, len * 0.3, 0, len * 0.5, 0.007 * m.pad, 'sine', this.music, Math.random() - 0.5); }
     }
+    if ((this.themeT -= dt) < 0 && Q > 0.6 && danger < 0.2 && under) { const l = this.theme(z, this.progress, t + 0.1); this.themeT = l + 26 + Math.random() * 16; this.plk = l + 1; this.whale = Math.max(this.whale, l + 3); }
     if ((this.plk -= dt) < 0 && Q > 0.4) { this.plk = 2.2 + Math.random() * 6.5; if (danger < 0.4) { let i = Math.floor(Math.random() * m.scale.length); const n = Math.random() < 0.5 ? 1 : 3; for (let k = 0; k < n; k++) { const f = m.root * 2 * semi(m.scale[i % m.scale.length]) * (z < 2 ? 1 : 2); this.bell(f, t + k * 0.42, 0.035 * m.pluck, Math.random() * 1.4 - 0.7); i += Math.random() < 0.5 ? 1 : 2; } } }
     if ((this.whale -= dt) < 0) { this.whale = 26 + Math.random() * 38; if (danger < 0.3 && under) this.song(z); }
     // hartslag: sneller en luider onder druk
     const stress = Math.max(strain, danger * 0.55); this.beat -= dt; if (stress > 0.12 && this.beat < 0) { this.beat = lerp(1.05, 0.46, stress); const g = 0.4 * stress; this.tone(62, t, 0.012, 0.02, 0.16, g, 'sine', this.out, 0, 0.55); this.tone(54, t + 0.17, 0.012, 0.02, 0.2, g * 0.7, 'sine', this.out, 0, 0.55); this.beatPulse = 1; }
     this.beatPulse = Math.max(0, this.beatPulse - dt * 3);
     if (strain > 0.16 && (this.creak -= dt) < 0) { this.creak = lerp(2.6, 0.5, strain) * (0.6 + Math.random()); this.groan(strain); }
+  }
+  /** Speelt noten van het thema en geeft de lengte terug. */
+  private line(notes: [number, number][], at: number, root: number, mode: number[], beat: number, f: (hz: number, at: number, len: number, i: number, deg: number) => void) { let t = at; notes.forEach(([d, b], i) => { f(root * semi(step7(mode, d)), t, b * beat, i, d); t += b * beat; }); return t - at; }
+  private theme(z: number, k: number, at: number) {
+    const m = MOODS[z], mode = MODES[z], R = m.root * (z < 2 ? 2 : 4), beat = 0.82, all = k >= 0.3 ? [...TA, ...TB] : TA;
+    const L = this.line(all, at, R, mode, beat, (f, t, l, i) => { this.bell(f, t, 0.05 * m.pluck + 0.012, i % 2 ? 0.2 : -0.2); if (k >= 0.5) this.tone(f * 0.5, t, 0.12, l * 0.7, 0.7, 0.022, 'triangle', this.music, -0.25); });
+    if (k >= 0.7) this.line(all, at, R, mode, beat, (_f, t, l, _i, d) => this.tone(R * semi(step7(mode, d - 2)), t, 0.2, l * 0.7, 0.9, 0.014, 'sine', this.music, 0.35));
+    if (k >= 1) for (let b = 0; b * 4 * beat < L; b++) for (const d of [[0, 2, 4], [-3, 1, 4], [-2, 0, 2], [-4, 0, 3]][b % 4]) this.tone(R * 0.5 * semi(step7(mode, d)), at + b * 4 * beat, 0.9, 1.6, 1.8, 0.016, m.type, this.music, d * 0.1);
+    return L;
   }
   bell(f: number, at: number, g: number, pan = 0) { this.tone(f, at, 0.008, 0.02, 2.4, g, 'sine', this.music, pan); this.tone(f * 2.01, at, 0.006, 0, 1.2, g * 0.35, 'sine', this.music, pan); this.tone(f * 3.98, at, 0.004, 0, 0.4, g * 0.14, 'sine', this.music, pan); }
   private groan(k: number) { const t = this.ctx!.currentTime; const f = 90 + Math.random() * 150; this.tone(f, t, 0.05, 0.1, 0.35 + Math.random() * 0.4, 0.05 * k, 'sawtooth', this.lp, Math.random() - 0.5, 0.7 + Math.random() * 0.5); if (k > 0.35) for (let i = 0; i < 3 + k * 5; i++) this.puff(t + Math.random() * 0.3, 0.03 + Math.random() * 0.03, 0.3 * k, 3800 + Math.random() * 2500, 2200, 7, 'bandpass', 0.1); }
@@ -78,19 +97,42 @@ export class Audio {
   hold() { if (!this.ctx) return; const t = this.ctx.currentTime; [0, 7, 12, 14].forEach((s, i) => this.bell(196 * semi(s), t + i * 0.14, 0.05)); this.tone(98, t, 0.6, 1.2, 3, 0.09, 'triangle'); }
   click(on: boolean) { if (!this.ctx) return; const t = this.ctx.currentTime; this.puff(t, 0.04, 0.35, on ? 2600 : 1700, 900, 3, 'bandpass', 0.3); }
   /** Elke soort heeft een eigen motief; zeldzame soorten klinken langer door. */
-  discover(i: number, rare: boolean, zone: number) { if (!this.ctx) return; const t = this.ctx.currentTime, m = MOODS[zone], n = m.scale.length, r = m.root * (zone > 1 ? 4 : 2); const seq = [i % n, (i + 2) % n, (i + 4) % n, ...(rare ? [(i + 5) % n, (i + 7) % n] : [])]; seq.forEach((k, j) => this.bell(r * semi(m.scale[k]) * (j > 1 && k < i % n ? 2 : 1), t + j * 0.17, 0.11, (j - 1) * 0.3)); this.tone(r * 0.5, t, 0.4, 0.6, 2.5, 0.05, 'triangle'); }
+  discover(i: number, rare: boolean, zone: number) { if (!this.ctx) return; const t = this.ctx.currentTime, m = MOODS[zone], n = m.scale.length, r = m.root * (zone > 1 ? 4 : 2); const seq = [i % n, (i + 2) % n, (i + 4) % n, ...(rare ? [(i + 5) % n, (i + 7) % n] : [])]; seq.forEach((k, j) => this.bell(r * semi(m.scale[k]) * (j > 1 && k < i % n ? 2 : 1), t + j * 0.17, 0.11, (j - 1) * 0.3)); this.tone(r * 0.5, t, 0.4, 0.6, 2.5, 0.05, 'triangle');
+    // en telkens klinkt er een stukje meer van het thema
+    const k = Math.round(3 + this.progress * 10); this.line([...TA, ...TB].slice(0, k), t + 1.0, m.root * (zone > 1 ? 4 : 2), MODES[zone], 0.36, (f, at) => this.bell(f, at, 0.045)); this.themeT = Math.max(this.themeT, 14); }
   tick(k: number, zone: number) { if (!this.ctx) return; const m = MOODS[zone]; this.bell(m.root * 4 * semi(m.scale[Math.floor(k * 5) % m.scale.length]), this.ctx.currentTime, 0.018); }
-  awaken(zone: number) { if (!this.ctx) return; const t = this.ctx.currentTime, m = MOODS[zone]; [0, 7, 12, 16, 19, 24, 28].forEach((s, i) => { this.tone(m.root * semi(s), t + i * 0.32, 1.4, 2.4, 5, 0.055, 'triangle', this.music, (i % 2 ? 0.4 : -0.4)); this.bell(m.root * 2 * semi(s), t + 0.8 + i * 0.32, 0.05, i % 2 ? -0.4 : 0.4); }); this.tone(m.root * 0.5, t, 1.5, 3, 5, 0.22, 'sine', this.out); this.puff(t, 4, 0.18, 200, 1800, 0.5, 'bandpass', 0.8); }
+  awaken(zone: number) { if (!this.ctx) return; const t = this.ctx.currentTime, m = MOODS[zone]; [0, 7, 12, 16, 19, 24, 28].forEach((s, i) => { this.tone(m.root * semi(s), t + i * 0.32, 1.4, 2.4, 5, 0.055, 'triangle', this.music, (i % 2 ? 0.4 : -0.4)); this.bell(m.root * 2 * semi(s), t + 0.8 + i * 0.32, 0.05, i % 2 ? -0.4 : 0.4); }); this.tone(m.root * 0.5, t, 1.5, 3, 5, 0.22, 'sine', this.out); this.puff(t, 4, 0.18, 200, 1800, 0.5, 'bandpass', 0.8);
+    const M = MODES[zone], R = m.root * (zone > 1 ? 4 : 2); this.line([...TA, ...TB], t + 2.6, R, M, 0.62, (f, at, l, i) => { this.bell(f, at, 0.075, i % 2 ? 0.3 : -0.3); this.tone(f * 0.5, at, 0.1, l * 0.8, 0.9, 0.035, 'triangle'); }); this.themeT = 50; }
   rest() { if (!this.ctx) return; const t = this.ctx.currentTime; [0, 7, 12].forEach((s, i) => this.bell(220 * semi(s), t + i * 0.22, 0.06)); }
   relic(i: number) { if (!this.ctx) return; const t = this.ctx.currentTime; [0, 3, 7, 10, 14, 12].forEach((s, k) => this.bell(174.6 * semi(s + (i === 1 ? 2 : 0)), t + k * 0.34, 0.07, k % 2 ? 0.3 : -0.3)); this.tone(87.3, t, 1, 1.5, 4, 0.10, 'triangle'); }
   cue(who: string, cue: string, p: THREE.Vector3, cam: THREE.Camera) {
-    if (!this.ctx) return; const t = this.ctx.currentTime, x = this.pan(p, cam), low = who === 'colossus' ? 0.5 : who === 'squid' ? 0.75 : 1;
+    if (!this.ctx) return; const t = this.ctx.currentTime, x = this.pan(p, cam), low = who === 'colossus' ? 0.5 : who === 'dover' ? 0.62 : who === 'squid' ? 0.75 : 1;
     if (cue === 'warn' || cue === 'near') { this.tone(88 * low, t, 0.8, 0.8, 3, 0.22, 'sawtooth', this.lp, x, 0.72); this.tone(66 * low, t + 0.4, 1, 1, 3, 0.26, 'sine', this.out, x, 0.7); if (who === 'squid') for (let i = 0; i < 12; i++) this.puff(t + 0.3 + i * 0.09 + (i > 5 ? 0.6 : 0), 0.02, 0.35, 2200, 1500, 8, 'bandpass', 1); }
-    if (cue === 'aim') { this.tone(140 * low, t, 1.1, 0.1, 0.25, 0.2, 'sawtooth', this.lp, x, 2.1); this.tone(147 * low, t, 1.1, 0.1, 0.25, 0.16, 'square', this.lp, x, 2.2); if (who === 'colossus') { this.puff(t, 2.6, 0.5, 120, 700, 0.8, 'bandpass', 0.8); this.tone(38, t, 1.8, 0.6, 1.5, 0.45, 'sine', this.out, x, 1.5); } if (who === 'squid') for (let i = 0; i < 14; i++) this.puff(t + i * 0.085, 0.018, 0.4, 2600, 1700, 8, 'bandpass', 0.6); }
+    if (cue === 'aim') { this.tone(140 * low, t, 1.1, 0.1, 0.25, 0.2, 'sawtooth', this.lp, x, 2.1); this.tone(147 * low, t, 1.1, 0.1, 0.25, 0.16, 'square', this.lp, x, 2.2); if (who === 'dover') { this.puff(t, 1.7, 0.5, 200, 1500, 1.4, 'bandpass', 0.7, x); this.tone(46, t, 1.3, 0.2, 0.5, 0.4, 'sine', this.out, x, 1.8); this.tone(622, t + 0.2, 1.2, 0.1, 0.2, 0.03, 'sawtooth', this.lp, x, 1.35); this.tone(659, t + 0.2, 1.2, 0.1, 0.2, 0.03, 'sawtooth', this.lp, x, 1.4); } if (who === 'colossus') { this.puff(t, 2.6, 0.5, 120, 700, 0.8, 'bandpass', 0.8); this.tone(38, t, 1.8, 0.6, 1.5, 0.45, 'sine', this.out, x, 1.5); } if (who === 'squid') for (let i = 0; i < 14; i++) this.puff(t + i * 0.085, 0.018, 0.4, 2600, 1700, 8, 'bandpass', 0.6); }
     if (cue === 'charge') { this.puff(t, 0.9, 0.55, 180, 1300, 0.7, 'bandpass', 0.6); this.tone(70 * low, t, 0.05, 0.3, 1, 0.4, 'sawtooth', this.lp, x, 0.5); } if (cue === 'miss') this.puff(t, 0.9, 0.35, 900, 160, 0.6, 'bandpass', 0.6); if (cue === 'hit') { this.tone(64, t, 0.005, 0.05, 0.7, 0.8, 'sine', this.out, 0, 0.4); this.puff(t, 0.45, 0.8, 900, 120, 0.5, 'lowpass', 0.6); this.groan(1); }
     if (cue === 'lost') this.tone(105 * low, t, 0.5, 0.2, 1.8, 0.09, 'sine', this.wet, x, 0.6); if (cue === 'call') { this.tone(58, t, 1.6, 1.4, 3.5, 0.16, 'sine', this.wet, x, 0.62); this.tone(87, t + 0.7, 1.4, 1, 3, 0.08, 'triangle', this.wet, x, 0.75); }
   }
   faint() { if (!this.ctx) return; const t = this.ctx.currentTime; this.tone(220, t, 0.3, 0.4, 3, 0.12, 'sine', this.wet, 0, 0.35); this.tone(110, t, 0.3, 0.8, 3, 0.16, 'triangle', this.wet, 0, 0.4); }
-  /** Slotmuziek: vier zonethema's die eindelijk samenvallen. */
-  finale(step: number) { if (!this.ctx) return; const t = this.ctx.currentTime, R = 73.42; const prog = [[0, 7, 12, 16, 19], [-5, 7, 11, 14, 19], [-3, 9, 12, 16, 21], [5, 9, 12, 17, 21]]; for (let b = 0; b < 4; b++) prog[(b + step) % 4].forEach((s, i) => { const at = t + b * 5.2; this.tone(R * semi(s) * (i > 1 ? 2 : 1), at + i * 0.12, 1.6, 1.8, 3.4, 0.055, 'triangle', this.music, i % 2 ? 0.5 : -0.5); if (i > 0) for (let q = 0; q < 3; q++) this.bell(R * 4 * semi(s), at + q * 1.72 + i * 0.29, 0.034, i % 2 ? -0.6 : 0.6); }); void this.final_; }
+  // ---- de Dover ----
+  /** Hij neuriet jouw thema na, maar het klopt niet. */
+  mimic(p: THREE.Vector3, cam: THREE.Camera) { if (!this.ctx) return; const x = this.pan(p, cam); this.line(TA.slice(0, 4), this.ctx.currentTime + 0.05, 293.7, LOCRIAN, 0.8, (f, at, l, i) => { for (const d of [-0.32, 0.27]) this.tone(f * semi(d - i * 0.12), at, 0.09, l * 0.75, 0.6, 0.03, 'sine', this.wet, x, i === 3 ? 0.86 : 0.985); }); }
+  crack(p: THREE.Vector3, cam: THREE.Camera) { if (!this.ctx) return; const t = this.ctx.currentTime, x = this.pan(p, cam); for (let i = 0; i < 9; i++) this.puff(t + i * 0.032 + Math.random() * 0.03, 0.022, 0.5 + Math.random() * 0.4, 900 + Math.random() * 2400, 500, 5, 'bandpass', 0.35, x); this.tone(120, t, 0.004, 0.02, 0.18, 0.3, 'triangle', this.out, x, 0.5); }
+  chatter(p: THREE.Vector3, cam: THREE.Camera, n: number) { if (!this.ctx) return; const t = this.ctx.currentTime, x = this.pan(p, cam); let at = t; for (let i = 0; i < n * 3; i++) { this.puff(at, 0.016, 0.42, 2300 + Math.random() * 1300, 1500, 9, 'bandpass', 0.6, x); at += 0.05 + 0.06 * Math.random() * (1 - i / (n * 3)); } }
+  whisper(p: THREE.Vector3, cam: THREE.Camera) { if (!this.ctx) return; const x = this.pan(p, cam); let at = this.ctx.currentTime; for (let i = 0; i < 8; i++) { const l = 0.07 + Math.random() * 0.15, f = [520, 880, 1350, 2100][Math.floor(Math.random() * 4)]; this.puff(at, l, 0.3, f, f * (0.7 + Math.random() * 0.6), 5, 'bandpass', 0.9, x); this.puff(at, l, 0.13, f * 2.6, f * 2.2, 7, 'bandpass', 0.9, x); at += l * (0.8 + Math.random()); } }
+  roar(p: THREE.Vector3, cam: THREE.Camera, k: number) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, x = this.pan(p, cam) * 0.6; for (const [f, g, gl] of [[196, 0.17, 0.32], [207, 0.17, 0.3], [139, 0.2, 0.42], [92, 0.24, 0.5]] as const) this.tone(f, t, 0.06, 0.7 * k, 1.5 * k, g * k, 'sawtooth', this.lp, x, gl);
+    for (const [f, gl] of [[880, 1.5], [933, 1.42], [1245, 0.6]] as const) this.tone(f, t + 0.05, 0.12, 0.45 * k, 0.8 * k, 0.045 * k, 'square', this.lp, x, gl); this.tone(41, t, 0.03, 0.9 * k, 1.4 * k, 0.55 * k, 'sine', this.out, 0, 0.7); this.puff(t, 2.0 * k, 0.6 * k, 1700, 240, 0.7, 'bandpass', 0.9); this.puff(t + 0.05, 1.4 * k, 0.35 * k, 520, 90, 0.5, 'lowpass', 0.6);
+  }
+  /** Zolang je durft te kijken, klimt er een toon omhoog. */
+  gaze(k: number, r: number) { if (!this.ctx) return; const t = this.ctx.currentTime; this.bell(293.7 * semi(step7(IONIAN, Math.floor(k * 7) + r)), t, 0.075); }
+  /** Een teruggewonnen licht: telkens twee noten verder in het thema. */
+  returned(r: number) { if (!this.ctx) return; const t = this.ctx.currentTime + 1.5; this.line(TA.slice(0, (r + 1) * 2), t, 293.7, IONIAN, 0.7, (f, at, l) => { this.bell(f, at, 0.1); this.tone(f * 0.5, at, 0.08, l, 1.4, 0.05, 'triangle'); this.tone(f * 0.25, at, 0.2, l, 1.6, 0.06, 'sine'); }); }
+  release() { if (!this.ctx) return; const t = this.ctx.currentTime, B: [number, number][] = TB.map(([d, b], i) => (i === TB.length - 1 ? [0, 4] : [d, b])); [0, 7, 12, 16, 19, 24].forEach((s, i) => this.tone(73.42 * semi(s), t + i * 0.25, 2, 4, 6, 0.05, 'triangle', this.music, i % 2 ? 0.4 : -0.4)); this.puff(t, 5, 0.3, 160, 2400, 0.5, 'bandpass', 0.9); this.line([...TA, ...B], t + 1.2, 293.7, IONIAN, 0.58, (f, at, l, i) => { this.bell(f, at, 0.09, i % 2 ? 0.35 : -0.35); this.tone(f, at, 0.1, l * 0.8, 1.2, 0.03, 'triangle'); this.tone(f * 0.5, at, 0.12, l * 0.8, 1.2, 0.04, 'triangle'); }); }
+  small() { if (!this.ctx) return; const t = this.ctx.currentTime; [12, 14, 11, 12].forEach((s, i) => this.tone(587 * semi(s - 12), t + i * 0.21, 0.03, 0.05, 0.3, 0.05, 'sine', this.wet, 0, i === 3 ? 1.12 : 1.04)); }
+  /** Slotmuziek: het thema, met elke ronde een stem erbij, en eindelijk een thuiskomst. */
+  finale(step: number) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, R = 73.42, beat = 1.2, B: [number, number][] = TB.map(([d, b], i) => (i === TB.length - 1 ? [0, 3] : [d, b])), all = [...TA, ...B]; this.themeT = 60;
+    [[0, 7, 12, 16, 19], [-5, 7, 11, 14, 19], [-3, 9, 12, 16, 21], [5, 9, 12, 17, 21]].forEach((ch, b) => ch.forEach((s, i) => { const at = t + b * 5; this.tone(R * semi(s) * (i > 1 ? 2 : 1), at + i * 0.12, 1.6, 1.8, 3.4, 0.05, 'triangle', this.music, i % 2 ? 0.5 : -0.5); if (i > 0 && step > 0) for (let q = 0; q < 3; q++) this.bell(R * 4 * semi(s), at + q * 1.66 + i * 0.29, 0.022, i % 2 ? -0.6 : 0.6); }));
+    this.line(all, t + 0.2, R * 4, IONIAN, beat, (f, at, l, i, d) => { this.bell(f, at, 0.085, i % 2 ? 0.2 : -0.2); this.tone(f, at, 0.15, l * 0.8, 1.2, 0.03, 'triangle'); if (step > 0) this.tone(R * 4 * semi(step7(IONIAN, d - 2)), at, 0.2, l * 0.8, 1.2, 0.022, 'triangle', this.music, 0.4); if (step > 1) { this.bell(f * 2, at + 0.03, 0.03, -0.4); this.tone(f * 0.5, at, 0.12, l * 0.85, 1.3, 0.04, 'triangle', this.music, -0.35); } });
+  }
 }

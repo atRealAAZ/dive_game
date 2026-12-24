@@ -155,6 +155,8 @@ export class Relic {
 
 /** Het Hart: de uitgedoofde kern op het diepste punt. */
 export class Heart {
+  /** Hoeveel licht elke steen nu draagt, als de Dover eraan heeft gezeten. */
+  stolen: number[] | null = null; bowls: THREE.Vector3[] = []; lamps: Glow[] = [];
   pos: THREE.Vector3; k = 0; count = 0; group = new THREE.Group(); mural: Mural; private core: THREE.Mesh; private halo: THREE.Mesh; private gl: UMat; private orbs: THREE.Mesh[] = []; beam: THREE.Mesh; ground: number;
   constructor(w: Terrain) {
     const x = C.pit.x, z = C.pit.z, y = this.ground = w.ground(x, -425, z), b = new Mason(w, STONE[3], 1.2), gl = glyph(), g = 0x9fe8ff; this.pos = v3(x, y + 7, z);
@@ -163,7 +165,7 @@ export class Heart {
     // acht gekromde stenen handen rond het hart
     for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + 0.2, d = v3(Math.cos(a), 0, Math.sin(a)), P = (r: number, h: number) => v3(x, y + h, z).addScaledVector(d, r), p = [P(4.4, 0.8), P(6.4, 4.2), P(6.2, 8.4), P(4.0, 11.6)]; b.m.tube(p, (v) => 0.85 * (1 - v * 0.75), { paint: b.paint() }, 9, 20); for (let j = 0; j < 3; j++) w.colliders.capsule(p[j], p[j + 1], 0.6); gl.tube(p.map((q) => q.clone().addScaledVector(d, -0.62)), (v) => 0.07 * (1 - v * 0.5), { paint: g, glow: 1 }, 4, 20); }
     for (const [r, wd, h] of [[3.4, 0.14, 1.52], [5.3, 0.12, 1.53], [7.3, 0.12, 0.93], [9.2, 0.14, 0.33]]) ringLine(gl, v3(x, y + h, z), r, wd, g, 0, TAU, 90);
-    for (let k = 0; k < HEART_NEED; k++) { const a = Math.PI / 2 + (k - (HEART_NEED - 1) / 2) * 0.6, p = v3(x + Math.cos(a) * 13, y - 0.2, z + Math.sin(a) * 13); p.y = w.ground(p.x, y + 8, p.z); b.box(p.clone().add(v3(0, 1.3, 0)), [1.6, 3.8, 1.3], new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), -a)); const o = new THREE.Mesh(new Mesher().ball(0, 0, 0, 0.5, { paint: g, glow: 1 }, 18, 12).build(), mat({ glow: 0 })); o.position.copy(p).add(v3(0, 4.0, 0)); this.orbs.push(o); this.group.add(o); }
+    for (let k = 0; k < HEART_NEED; k++) { const a = Math.PI / 2 + (k - (HEART_NEED - 1) / 2) * 0.6, p = v3(x + Math.cos(a) * 13, y - 0.2, z + Math.sin(a) * 13); p.y = w.ground(p.x, y + 8, p.z); b.box(p.clone().add(v3(0, 1.3, 0)), [1.6, 3.8, 1.3], new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), -a)); const o = new THREE.Mesh(new Mesher().ball(0, 0, 0, 0.5, { paint: g, glow: 1 }, 18, 12).build(), mat({ glow: 0, own: true })); o.position.copy(p).add(v3(0, 4.0, 0)); this.orbs.push(o); this.group.add(o); this.bowls.push(o.position); this.lamps.push({ pos: o.position.clone().add(v3(0, 0.8, 0)), color: new THREE.Color(0xa8e6ff), r: 34, k: 0 }); }
     const mz = z - 17, my = w.ground(x, y + 10, mz); for (let k = 0; k < 5; k++) b.box(v3(x + (k - 2) * 4.2, my + 4.4, mz), [4.26, 10.5 - Math.abs(k - 2) * 0.8, 1.8]); this.mural = new Mural(3, 16.5, 8, 0xaeeaff, v3(x, my + 4.9, mz + 1.06), 0); this.group.add(this.mural.mesh);
     this.group.add(b.mesh()); this.gl = mat({ double: true, glow: 0.1 }); this.group.add(new THREE.Mesh(gl.build(), this.gl));
     const cm = new Mesher(); cm.grid(40, 26, (u, v, o) => { const a = u * TAU, e = (v - 0.5) * Math.PI, n = 1 + 0.10 * Math.sin(a * 6 + e * 5) * Math.cos(e); o.set(-Math.cos(a) * Math.cos(e) * 2.2 * n, Math.sin(e) * 2.6, Math.sin(a) * Math.cos(e) * 2.2 * n); }, { paint: (u, v) => { const q = Math.pow(0.5 + 0.5 * Math.sin(u * TAU * 6 + (v - 0.5) * Math.PI * 5), 3); return [mixRGB(hex(0x2a3560), hex(0xcdf4ff), q), 0.25 + q]; } }, true);
@@ -173,7 +175,7 @@ export class Heart {
   }
   update(dt: number, t: number, near: number) {
     this.group.visible = near < 260; const p = 0.5 + 0.5 * Math.sin(t * 1.1);
-    this.orbs.forEach((o, i) => { const u = (o.material as UMat).uniforms.uGlowMul; u.value += ((i < this.count ? 0.9 : 0.05) - u.value) * damp(1.5, dt); });
+    this.orbs.forEach((o, i) => { const u = (o.material as UMat).uniforms.uGlowMul; const w = this.stolen ? this.stolen[i] : i < this.count ? 1 : 0; u.value += (0.05 + 0.85 * w - u.value) * damp(1.5, dt); o.scale.setScalar(1 + (this.stolen ? 0.5 * w : 0)); this.lamps[i].k = Math.max(0, u.value - 0.05) * (this.stolen ? 2.2 : 0.7); });
     this.gl.uniforms.uGlowMul.value = 0.12 + 0.1 * p * (this.count / HEART_NEED) + this.k * 0.8; (this.core.material as UMat).uniforms.uGlowMul.value = 0.03 + 0.10 * p * (this.count >= HEART_NEED ? 1 : 0.2) + this.k * 0.7;
     this.core.rotation.y = t * 0.12; this.core.scale.setScalar(1 + 0.05 * p * (0.3 + this.k)); this.halo.scale.setScalar(3.4 + this.k * 4.6); (this.halo.material as UMat).uniforms.uK.value = this.k; this.beam.visible = this.k > 0.02; (this.beam.material as UMat).uniforms.uK.value = this.k * 0.38;
   }
@@ -187,7 +189,7 @@ export class Structures {
     this.shrines.forEach((s) => { this.group.add(s.group); this.clear.push({ x: s.pos.x, y: s.pos.y, z: s.pos.z, r: 15 }, { x: s.pos.x, y: s.pos.y, z: s.pos.z - 13, r: 9 }); });
     this.rests = RESTS.map((r, i) => new Rest(w, r.id, r.x, r.y, r.z, [0, 1, 2, 2, 3, 3][i])); this.rests.forEach((r) => { this.group.add(r.group); this.clear.push({ ...r.pos, x: r.pos.x, y: r.pos.y, z: r.pos.z, r: 3.5 }); });
     this.relics = RELICS.map((r, i) => new Relic(w, r.id, r.x, r.y, r.z, i)); this.relics.forEach((r) => { this.group.add(r.group); this.clear.push({ x: r.pos.x, y: r.pos.y, z: r.pos.z, r: 2.2 }); });
-    this.heart = new Heart(w); this.group.add(this.heart.group); this.clear.push({ x: C.pit.x, y: this.heart.ground, z: C.pit.z, r: 16 });
+    this.heart = new Heart(w); this.group.add(this.heart.group); this.glows.push(...this.heart.lamps); this.clear.push({ x: C.pit.x, y: this.heart.ground, z: C.pit.z, r: 16 });
     this.reefRuins(); this.canyonRuins(); this.wreck(); this.whale(); this.caveRuins(); this.temple();
     this.boat = this.makeBoat(); this.group.add(this.boat);
   }
