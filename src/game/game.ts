@@ -19,6 +19,8 @@ import { GIANTS, SPECIES, TRICK_HINT, byId } from '../creatures/species';
 import { Album } from './album';
 import { Ending } from './ending';
 import { Foe } from './foe';
+import { Shadows } from '../render/shadow';
+import { Beam } from '../render/beam';
 import { Streams } from '../world/streams';
 import { Moments, type Mount } from './moments';
 import { UI } from './ui';
@@ -27,12 +29,13 @@ import { UI } from './ui';
 const LIMIT = [-48, -158, -292, -1e6];
 const VENTS = [[-110, -242, -683], [-85, -248, -690], [-121, -237, -655], [-75, -252, -650], [-100, -254, -662]].map((p) => v3(...(p as [number, number, number])));
 /** Van mooi naar snel; de game schuift zelf op als de framerate zakt. */
-const QUALITY = [{ pr: 1.5, aa: 4, p: 0 }, { pr: 1.5, aa: 2, p: 0 }, { pr: 1.25, aa: 2, p: 1 }, { pr: 1, aa: 2, p: 1 }, { pr: 0.85, aa: 0, p: 2 }, { pr: 0.7, aa: 0, p: 3 }];
+// p = deeltjes, sh = schaduwkaart (px), ev = om de hoeveel beelden, bm = stappen in de lichtbundel
+const QUALITY = [{ pr: 1.5, aa: 4, p: 0, sh: 1536, ev: 2, bm: 14 }, { pr: 1.5, aa: 2, p: 0, sh: 1536, ev: 2, bm: 12 }, { pr: 1.25, aa: 2, p: 1, sh: 1024, ev: 2, bm: 10 }, { pr: 1, aa: 2, p: 1, sh: 1024, ev: 3, bm: 8 }, { pr: 0.85, aa: 0, p: 2, sh: 0, ev: 1, bm: 0 }, { pr: 0.7, aa: 0, p: 3, sh: 0, ev: 1, bm: 0 }];
 type Mode = 'load' | 'title' | 'play' | 'pause' | 'log' | 'end';
 
 export class Game {
   save = loadSave(); set = loadSettings(); mode: Mode = 'load'; private back: Mode = 'title'; t = 0;
-  r: THREE.WebGLRenderer; scene = new THREE.Scene(); input: Input; audio = new Audio(); ui: UI; post: Post; env!: Environment; w!: Terrain; st!: Structures; flora!: Flora; fauna!: Fauna; p!: Player; motes = new Motes(); album!: Album; ending!: Ending; foe!: Foe; streams!: Streams; moments!: Moments;
+  r: THREE.WebGLRenderer; scene = new THREE.Scene(); input: Input; audio = new Audio(); ui: UI; post: Post; env!: Environment; w!: Terrain; st!: Structures; flora!: Flora; fauna!: Fauna; p!: Player; motes = new Motes(); album!: Album; ending!: Ending; foe!: Foe; streams!: Streams; shadows = new Shadows(); beam = new Beam(); moments!: Moments;
   shark!: Shark; squid!: Squid; colossus!: Colossus; private ctx!: Ctx;
   pressure = 0; hurt = 0; private hurtAt = 0; danger = 0; faint = 0; private fade = 0; private fadeT = 1; private strain = 0;
   prog: Record<string, number> = {}; watching: Animal | null = null; private tickAt = 0; private calmFor = 0;
@@ -60,11 +63,11 @@ export class Game {
     this.shark = new Shark(); this.squid = new Squid(); this.colossus = new Colossus(); await nap(); this.p = new Player(this.w, this.env.bubbles);
     this.p.onExhale = () => this.audio.breathe(this.strain, true); this.p.onDash = () => this.audio.dash(); this.p.onKick = (at, n) => { this.audio.kick(); for (let i = 0; i < 16; i++) this.motes.add(at, G.uFogUp.value, { v: n.clone().multiplyScalar(1.5).add(v3((Math.random() - 0.5) * 3, Math.random() * 1.6, (Math.random() - 0.5) * 3)), life: 1.5, s: 0.32, spread: 0.3, k: 0.22 }); }; this.ending = new Ending(this); await nap(); this.foe = new Foe(this); this.streams = new Streams(this.w); this.moments = new Moments(this); this.album = new Album(this.env);
     this.ctx = { w: this.w, p: this.p, t: 0, safe: false, hurt: (k, from, f) => this.hit(k, from, f), cue: (who, c2, pos) => { this.audio.cue(who, c2, pos, this.p.cam); if (c2 === 'charge') this.p.shake = Math.max(this.p.shake, 0.25); if (c2 === 'miss') { this.p.shake = Math.max(this.p.shake, 0.4); this.met(who); } if (c2 === 'warn' && who === 'shark') this.hint('dash2', '<b>Shift</b> wegschieten'); if ((c2 === 'warn' && who === 'squid') || (c2 === 'near' && who === 'colossus')) this.hint('dark' + who, '<b>F</b> lamp uit'); } };
-    this.scene.add(this.st.group, this.flora.group, this.w.group, this.fauna.group, this.shark.group, this.squid.group, this.colossus.group, this.env.group, this.p.diver.root, this.p.diver.ribbon.mesh, this.motes.points, this.foe.group, this.streams.group, this.moments.group);
+    this.scene.add(this.st.group, this.flora.group, this.w.group, this.fauna.group, this.shark.group, this.squid.group, this.colossus.group, this.env.group, this.p.diver.root, this.p.diver.ribbon.mesh, this.motes.points, this.foe.group, this.streams.group, this.moments.group, this.beam.mesh); this.shadows.add(this.scene, [this.flora.group, this.env.group]); for (const m of this.flora.casters()) this.shadows.add(m);
     for (const v of VENTS) this.st.glows.push({ pos: v, color: new THREE.Color(0xff8a40), r: 26, k: 1.2 });
     this.ui.load(0.9); await nap(); this.ui.thumbs = this.album.thumbs(this.r); this.ui.load(0.95); await nap(); this.apply(); this.spawn(this.save.checkpoint);
     // alle shaders alvast klaarzetten, dan hapert er onderweg niets
-    for (const g of [this.shark.group, this.squid.group, this.colossus.group, this.foe.group, this.foe.body.group, this.foe.body.echo.group, this.moments.whale.group, this.moments.tornado.mesh, this.foe.pet]) g.visible = true; this.scene.traverse((o) => { if (o instanceof THREE.Mesh) o.userData.v = o.visible; }); this.r.compile(this.scene, this.p.cam); this.shark.group.visible = this.squid.group.visible = this.colossus.group.visible = false; this.foe.stop(); this.moments.stop(); this.moments.tornado.mesh.visible = false; this.step(1 / 60, true); this.draw(); this.ui.load(1); await nap(); this.ui.loaded(this.save); this.toTitle();
+    for (const g of [this.shark.group, this.squid.group, this.colossus.group, this.foe.group, this.foe.body.group, this.foe.body.echo.group, this.moments.whale.group, this.moments.tornado.mesh, this.foe.pet]) g.visible = true; this.scene.traverse((o) => { if (o instanceof THREE.Mesh) o.userData.v = o.visible; }); this.r.compile(this.scene, this.p.cam); this.shadows.warm(this.r, this.scene); this.shark.group.visible = this.squid.group.visible = this.colossus.group.visible = false; this.foe.stop(); this.moments.stop(); this.moments.tornado.mesh.visible = false; this.step(1 / 60, true); this.draw(); this.ui.load(1); await nap(); this.ui.loaded(this.save); this.toTitle();
   }
   /** Zet de wereld in de toestand van het opslagbestand. */
   private apply() {
@@ -230,16 +233,18 @@ export class Game {
 
   // ---- beeld ----
   private px() { return this.r.domElement.height; }
-  resize() { const q = QUALITY[this.q], pr = Math.min(window.devicePixelRatio || 1, q.pr); this.r.setPixelRatio(pr); this.r.setSize(innerWidth, innerHeight, false); this.post.resize(Math.floor(innerWidth * pr), Math.floor(innerHeight * pr), q.aa); this.env?.quality(q.p); if (this.p) { this.p.cam.aspect = innerWidth / innerHeight; this.p.cam.updateProjectionMatrix(); } }
+  resize() { const q = QUALITY[this.q], pr = Math.min(window.devicePixelRatio || 1, q.pr); this.r.setPixelRatio(pr); this.r.setSize(innerWidth, innerHeight, false); this.post.resize(Math.floor(innerWidth * pr), Math.floor(innerHeight * pr), q.aa); this.shadows.resize(q.sh); this.env?.quality(q.p); if (this.p) { this.p.cam.aspect = innerWidth / innerHeight; this.p.cam.updateProjectionMatrix(); } }
   draw() {
     G.uGloom.value = this.mode === 'log' ? 0 : this.env.gloom;
-    const p = this.p; if (this.mode === 'log') { this.album.frame(0.016, this.t, innerWidth / innerHeight); const u = this.post.u, k = [u.uPress.value, u.uHurt.value, u.uFade.value, u.uExp.value]; u.uPress.value = u.uHurt.value = 0; u.uFade.value = 1; u.uExp.value = 1; this.post.render(this.album.scene, this.album.cam); [u.uPress.value, u.uHurt.value, u.uFade.value, u.uExp.value] = k; return; }
+    const p = this.p; if (this.mode === 'log') { G.uShK.value.set(0, 0, 0, 0); this.shadows.stale(); this.album.frame(0.016, this.t, innerWidth / innerHeight); const u = this.post.u, k = [u.uPress.value, u.uHurt.value, u.uFade.value, u.uExp.value]; u.uPress.value = u.uHurt.value = 0; u.uFade.value = 1; u.uExp.value = 1; this.post.render(this.album.scene, this.album.cam); [u.uPress.value, u.uHurt.value, u.uFade.value, u.uExp.value] = k; return; }
     if (this.env.group.parent !== this.scene) this.scene.add(this.env.group); const cam = p.cam; if (cam.aspect !== innerWidth / innerHeight) { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
     this.w.cull(cam.position, this.env.far); this.flora.cull(cam.position, this.env.far, [1, 1, 0.85, 0.7][QUALITY[this.q].p]); G.uPlayer.value.copy(p.pos);
     const jit = this.squid.danger > 0.5 ? 0.75 + 0.25 * Math.sin(this.t * 31) * Math.sin(this.t * 17) : 1; G.uLampC.value.set(0xffe2b0).multiplyScalar(p.lampK * 5 * jit); const l = p.look(); G.uLampD.value.copy(l); G.uLampP.value.copy(p.pos).addScaledVector(l, 0.8);
     const gl = this.st.glows, P = p.pos; if (this.near8.length !== gl.length) this.near8 = gl.slice(); this.near8.sort((a, b) => a.pos.distanceToSquared(P) - b.pos.distanceToSquared(P)); for (let i = 0; i < PL; i++) { const g = this.near8[i]; let k = g.k; if (i === PL - 1) k *= smooth(g.r * 2.2, g.r, g.pos.distanceTo(P)); G.uPL.value[i].set(g.pos.x, g.pos.y, g.pos.z, g.r); G.uPLc.value[i].copy(g.color).multiplyScalar(k); }
     if (this.colossus.light > 0.05 && this.colossus.group.visible) { const c = this.colossus.pos; G.uPL.value[PL - 1].set(c.x, c.y + 3, c.z, 46); G.uPLc.value[PL - 1].setRGB(0.6, 0.85, 1).multiplyScalar(1.1 * this.colossus.light); }
-    this.post.u.uExp.value = this.env.exposure * (1 - 0.72 * this.env.dawn.value); this.post.u.uBloom.value = 0.9 - 0.45 * this.env.dawn.value; this.post.u.uTime.value = this.t; const s = this.post.render(this.scene, cam); this.stats.calls = s.calls; this.stats.tris = s.tris;
+    this.post.u.uExp.value = this.env.exposure * (1 - 0.72 * this.env.dawn.value); this.post.u.uBloom.value = 0.9 - 0.45 * this.env.dawn.value; this.post.u.uTime.value = this.t;
+    const Q = QUALITY[this.q], sh = this.shadows; sh.update(this.r, this.scene, p.pos, l, G.uLampP.value, p.lampK, Q.ev, (on) => this.flora.shadow(on, p.pos, 46)); this.beam.update(p.lampK * smooth(-60, -190, p.pos.y), Q.bm);
+    const s = this.post.render(this.scene, cam); this.stats.calls = s.calls + sh.calls; this.stats.tris = s.tris + sh.tris;
   }
   private titleCam(dt: number) { this.titleT += dt; const c = this.p.cam, a = 2.5 + Math.sin(this.titleT * 0.05) * 0.35, P = this.p.pos; c.position.set(P.x + Math.sin(a) * 8.5, P.y - 1.3 + Math.sin(this.titleT * 0.11) * 0.4, P.z + Math.cos(a) * 8.5); const s = this.w.dist(c.position); if (s < 1) c.position.lerp(P, 0.4); c.lookAt(P.x, P.y + 0.7, P.z); c.updateMatrixWorld(); }
 

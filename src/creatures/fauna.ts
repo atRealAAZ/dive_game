@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MODELS, type Model } from './models';
+import { MODELS, SKIN, type Model } from './models';
 import { Mesher } from '../geo/mesher';
 import { SPECIES, type Species } from './species';
 import { mat, type UMat } from '../render/materials';
@@ -29,11 +29,11 @@ export class Animal {
       const g = new THREE.BufferGeometry(); for (const k in m.geo.attributes) g.setAttribute(k, m.geo.attributes[k]); g.setIndex(m.geo.index);
       const c = new Float32Array(n * 3).fill(1), ph = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const b = 0.85 + rnd() * 0.25; c.fill(b, i * 3, i * 3 + 3); ph[i * 2] = rnd() * TAU; ph[i * 2 + 1] = 0.85 + rnd() * 0.4; }
       g.setAttribute('aICol', new THREE.InstancedBufferAttribute(c, 3)); g.setAttribute('aIPh', new THREE.InstancedBufferAttribute(ph, 2));
-      const mt = mat({ ...m.o, inst: true }); this.mats.push(mt); this.inst = new THREE.InstancedMesh(g, mt, n); this.inst.frustumCulled = false; this.group.add(this.inst);
+      const mt = mat({ ...m.o, inst: true, skin: SKIN[s.id] }); this.mats.push(mt); this.inst = new THREE.InstancedMesh(g, mt, n); this.inst.frustumCulled = false; this.group.add(this.inst);
       const lg = new THREE.BufferGeometry(), lm = lowModel(s.id); for (const k in lm.attributes) lg.setAttribute(k, lm.attributes[k]); lg.setIndex(lm.index); lg.setAttribute('aICol', g.attributes.aICol); lg.setAttribute('aIPh', g.attributes.aIPh); this.far = new THREE.InstancedMesh(lg, mt, n); this.far.instanceMatrix = this.inst.instanceMatrix; this.far.frustumCulled = false; this.group.add(this.far);
       const sp = Math.cbrt(n) * 0.62; this.mem = Array.from({ length: n }, () => { const o = v3((rnd() - 0.5) * 2, (rnd() - 0.5) * 1.1, (rnd() - 0.5) * 2.8).multiplyScalar(sp); return { p: h.clone().add(o), v: v3(0, 0, 1), o, q: new THREE.Quaternion(), s: s.scale * (0.8 + rnd() * 0.4) }; });
     } else {
-      for (const [g, o] of [[m.geo, m.o], [m.jelly, m.jo]] as const) if (g && o) { const mt = mat(o); this.mats.push(mt); const x = new THREE.Mesh(g, mt); x.frustumCulled = false; if (o.jelly) x.renderOrder = 3; this.group.add(x); }
+      for (const [g, o] of [[m.geo, m.o], [m.jelly, m.jo]] as const) if (g && o) { const mt = mat(o.jelly ? o : { ...o, skin: SKIN[s.id] }); this.mats.push(mt); const x = new THREE.Mesh(g, mt); x.frustumCulled = false; if (o.jelly) x.renderOrder = 3; this.group.add(x); }
       this.group.scale.setScalar(s.scale * (0.92 + rnd() * 0.16));
     }
     this.actN = 8 + rnd() * 22; if (s.id === 'doktersvis' || s.id === 'wimpelvis') { const x = h.x + (rnd() - 0.5) * 8, z = h.z + (rnd() - 0.5) * 8; this.den = v3(x, w.ground(x, h.y + 6, z) + 0.9, z); }

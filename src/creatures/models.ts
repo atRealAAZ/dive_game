@@ -10,6 +10,11 @@ const bend = (z0: number, L: number, pw = 1.5): Def => (p) => [Math.pow(clamp((z
 const up = (u: number) => cos(u * TAU);                       // 1 = rug, -1 = buik
 const band = (v: number, c: number, w: number, s = 0.012) => smooth(c - w - s, c - w, v) * (1 - smooth(c + w, c + w + s, v));
 
+/** Huid per soort: [fijnheid, 1 = schubben of 2 = poriën en vlekken]. */
+export const SKIN: Record<string, [number, number]> = {
+  clownvis: [44, 1], doktersvis: [48, 1], wimpelvis: [46, 1], zeeschildpad: [11, 2], manta: [7, 2], zeepaardje: [16, 2], murene: [13, 2], maanvis: [8, 2], bijlvis: [50, 1], nautilus: [10, 2], tonoogvis: [34, 1], riemvis: [15, 2], hengelvis: [15, 2],
+  vampierinktvis: [12, 2], pelikaanaal: [9, 2], pissebed: [14, 2], lantaarndrager: [9, 2], echovis: [30, 1], witpunthaai: [6, 2], reuzeninktvis: [5, 2], bultrug: [2.4, 2],
+};
 export const MODELS: Record<string, () => Model> = {
   /** Wat er van de Dover overblijft: een bleek visje van niets, met veel te grote ogen. */
   dover() {
@@ -40,7 +45,7 @@ export const MODELS: Record<string, () => Model> = {
     const m = new Mesher(), d = bend(0.3, 0.75), W = hex(0xf4f2e6), K = hex(0x16181c), Y = hex(0xffd63a);
     const pt: Paint = (_u, v) => { let c = W; c = mixRGB(c, K, band(v, 0.36, 0.09, 0.02)); c = mixRGB(c, K, band(v, 0.71, 0.09, 0.02)); return [mixRGB(c, Y, smooth(0.86, 0.9, v)), 0.05]; };
     m.body([[0.42, 0.012, 0.02, 0.02, -0.03], [0.32, 0.03, 0.06, 0.06, -0.02], [0.18, 0.05, 0.19, 0.18], [-0.02, 0.05, 0.25, 0.23], [-0.2, 0.03, 0.13, 0.13], [-0.32, 0.014, 0.05, 0.05]], { paint: pt, def: d }, 14, 26);
-    m.fin([0, 0.21, 0.1], [0, 0.23, 0.02], [0, 0.72, -0.42], [0, 0.66, -0.47], { paint: W, glow: 0.08, def: (p) => [clamp((0.2 - p.z) * 1.2), 0, 0] }, 4, 14, -0.18); m.fin([0, 0.22, 0.0], [0, 0.07, -0.28], [0, 0.31, -0.12], [0, 0.18, -0.36], { paint: Y, def: d }, 7, 3); m.fin([0, -0.2, 0.0], [0, -0.07, -0.28], [0, -0.34, -0.12], [0, -0.17, -0.34], { paint: K, def: d }, 7, 3); m.fin([0, 0.05, -0.31], [0, -0.05, -0.31], [0, 0.12, -0.5], [0, -0.12, -0.5], { paint: Y, def: d }, 6, 3);
+    m.fin([0, 0.21, 0.1], [0, 0.23, 0.02], [0, 0.76, -0.45], [0, 0.72, -0.475], { paint: W, glow: 0.08, def: (p) => [clamp((0.2 - p.z) * 1.2), 0, 0] }, 4, 14, -0.18); m.fin([0, 0.22, 0.0], [0, 0.07, -0.28], [0, 0.31, -0.12], [0, 0.18, -0.36], { paint: Y, def: d }, 7, 3); m.fin([0, -0.2, 0.0], [0, -0.07, -0.28], [0, -0.34, -0.12], [0, -0.17, -0.34], { paint: K, def: d }, 7, 3); m.fin([0, 0.05, -0.31], [0, -0.05, -0.31], [0, 0.12, -0.5], [0, -0.12, -0.5], { paint: Y, def: d }, 6, 3);
     m.eyes(0.032, 0.035, 0.27, 0.024); return { geo: m.build(), o: { swim: [0.08, 4, 0, 0], double: true }, size: 1.0 };
   },
   zeeschildpad() {
@@ -56,7 +61,7 @@ export const MODELS: Record<string, () => Model> = {
     const m = new Mesher(), T = hex(0x24364c), W = hex(0xe9eef0), fl: Def = (p) => [0, Math.pow(clamp(Math.abs(p.x) / 3.2), 1.3), 0];
     const half = (x: number) => { const a = clamp(Math.abs(x) / 3.2), zf = lerp(1.05, -0.75, Math.pow(a, 1.25)), zb = lerp(-1.15, -0.95, a) + 0.75 * sin(a * Math.PI) * 0.55; return [zf, zb, 0.27 * Math.pow(1 - a, 1.4) + 0.012]; };
     for (const s of [1, -1]) m.grid(44, 16, (u, v, o) => { const x = (u - 0.5) * 6.4 * (s > 0 ? 1 : -1), [f, b, t] = half(x), w = sin(Math.PI * Math.pow(v, 0.7)); o.set(x, s * t * w, lerp(f, b, v)); }, { paint: (_u, _v, p) => { const x = Math.abs(p.x); if (s > 0) { const q = smooth(0.35, 0.2, Math.abs(p.z - 0.45 - x * 0.35)) * smooth(0.3, 0.7, x) * smooth(1.9, 1.2, x); return [mixRGB(mixRGB(T, hex(0x35506c), noise3(p.x, 1, p.z) * 0.5 + 0.4), W, q * 0.85), 0.04]; } const n = noise3(p.x * 3, 5, p.z * 3); return [mixRGB(W, T, n > 0.42 ? 0.8 : smooth(2.2, 3.2, x)), 0.06]; }, def: fl });
-    for (const s of [-1, 1]) m.tube([v3(s * 0.42, -0.02, 0.85), v3(s * 0.52, -0.05, 1.25), v3(s * 0.4, -0.12, 1.55)], (v) => 0.12 * (1 - v * 0.6), { paint: T }, 8, 8, 2.0);
+    for (const s of [-1, 1]) m.tube([v3(s * 0.42, -0.02, 0.85), v3(s * 0.52, -0.05, 1.25), v3(s * 0.4, -0.12, 1.6)], (v) => 0.12 * (1 - v * 0.45) * Math.sqrt(Math.max(0, 1 - Math.pow(v, 5))), { paint: T }, 12, 14, 2.0);
     m.grid(14, 4, (u, v, o) => o.set((u - 0.5) * 0.8, -0.03 + (v - 0.5) * 0.2, 1.0 - Math.pow(Math.abs(u - 0.5) * 2, 2) * 0.05), { paint: hex(0x0b1119) }); m.tube([v3(0, 0.05, -1.05), v3(0, 0.05, -2.2), v3(0, 0.02, -3.3)], (v) => 0.05 * (1 - v * 0.85), { paint: T, def: bend(-1, 2.6, 1.2) }, 6, 14); m.fin([0, 0.1, -0.95], [0, 0.06, -1.25], [0, 0.25, -1.22], [0, 0.16, -1.36], { paint: T }, 3, 3); m.eyes(0.62, 0.02, 0.92, 0.06, { iris: 0x10151c });
     return { geo: m.build(), o: { swim: [0.25, 1.2, 0.95, 0.55], double: true }, size: 6.4 };
   },
@@ -143,7 +148,7 @@ export const MODELS: Record<string, () => Model> = {
   },
   lantaarndrager() {
     const m = new Mesher(), j = new Mesher(), fl: Def = (p) => [0, Math.pow(clamp(Math.abs(p.x) / 3.4), 1.25), 0], half = (a: number) => [lerp(1.4, -1.4, Math.pow(a, 1.6)), lerp(-1.6, -1.8, a) + 1.0 * sin(a * Math.PI) * 0.7, 0.34 * Math.pow(1 - a, 1.5) + 0.01];
-    for (const s of [1, -1]) j.grid(46, 14, (u, v, o) => { const x = (u - 0.5) * 6.8 * s, a = clamp(Math.abs(x) / 3.4), [f, b, t] = half(a); o.set(x, s * t * sin(Math.PI * Math.pow(v, 0.7)), lerp(f, b, v)); }, { paint: (u, v) => { const x = Math.abs(u - 0.5) * 2; const vn = Math.pow(0.5 + 0.5 * sin(x * 26 + v * 5), 6); return [mixRGB(hex(0x5a3fd0), hex(0x50e0ff), x * 0.8 + vn * 0.4), 0.18 + vn * 0.7 + smooth(0.93, 1, x)]; }, def: fl });
+    for (const s of [1, -1]) j.grid(46, 14, (u, v, o) => { const x = (u - 0.5) * 6.8 * s, a = clamp(Math.abs(x) / 3.4), [f, b, t] = half(a); o.set(x, s * t * sin(Math.PI * Math.pow(v, 0.7)), lerp(f, b, v)); }, { paint: (u, v) => { const x = Math.abs(u - 0.5) * 2; const vn = Math.pow(0.5 + 0.5 * sin(x * 26 + v * 5), 6); return [mixRGB(hex(0x5a3fd0), hex(0x50e0ff), x * 0.8 + vn * 0.4), 0.1 + vn * 0.5 + 0.7 * smooth(0.93, 1, x)]; }, def: fl });
     m.body([[1.5, 0.05, 0.05, 0.05], [1.2, 0.24, 0.2, 0.18], [0.3, 0.34, 0.26, 0.24], [-0.9, 0.18, 0.14, 0.14], [-1.8, 0.03, 0.03, 0.03]], { paint: (_u, v) => [mixRGB(hex(0x3c2a90), hex(0x8f6cff), v), 0.25] }, 14, 20); for (let i = 0; i < 9; i++) { const x = (i - 4) * 0.7, a = Math.abs(x) / 3.4, z = lerp(-1.3, -1.7, a), l = 1.9 - Math.abs(i - 4) * 0.22; const dd: Def = (p, _u, v) => [v * 0.5, Math.pow(clamp(Math.abs(x) / 3.4), 1.25), 0]; m.tube([v3(x, 0, z + 0.4), v3(x * 1.02, -l * 0.5, z), v3(x * 1.05, -l, z - 0.35)], () => 0.02, { paint: 0x9f8cff, glow: 0.5, def: dd }, 4, 10); m.ball(x * 1.05, -l - 0.18, z - 0.36, [0.14, 0.2, 0.14], { paint: i % 2 ? 0xffc36a : 0xffe2a8, glow: 1.9, def: () => [0.5, Math.pow(clamp(Math.abs(x) / 3.4), 1.25), 0] }, 9, 7); }
     for (let i = 0; i < 3; i++) for (const s of [-1, 1]) m.ball(s * (0.12 + i * 0.06), 0.13, 1.18 - i * 0.2, 0.05, { paint: 0xeafcff, glow: 1.3 }, 8, 6); m.tube([v3(0, 0, -1.7), v3(0, 0.05, -3.2), v3(0, 0, -5)], (v) => 0.03 * (1 - v * 0.8), { paint: 0x9f8cff, glow: 0.7, def: bend(-1.6, 3.5) }, 5, 18); return { geo: m.build(), o: { swim: [0.4, 1.3, 1.15, 0.5], double: true }, jelly: j.build(), jo: { jelly: true, swim: [0.4, 1.3, 1.15, 0.5] }, size: 7 };
   },

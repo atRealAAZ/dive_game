@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mat, G, type UMat } from '../render/materials';
+import { SKIN } from '../creatures/models';
 import { model } from '../creatures/fauna';
 import { ALL, byId } from '../creatures/species';
 import type { Environment } from '../render/environment';
@@ -15,7 +16,7 @@ export class Album {
   constructor(private env: Environment) { this.scene.add(this.hold); }
   private build(id: string) {
     const m = model(id), g = new THREE.Group(), mats: UMat[] = [];
-    for (const [q, o] of [[m.geo, m.o], [m.jelly, m.jo]] as const) if (q && o) { const mt = mat(o); mats.push(mt); const x = new THREE.Mesh(q, mt); x.frustumCulled = false; if (o.jelly) x.renderOrder = 3; g.add(x); }
+    for (const [q, o] of [[m.geo, m.o], [m.jelly, m.jo]] as const) if (q && o) { const mt = mat(o.jelly ? o : { ...o, skin: SKIN[id] }); mats.push(mt); const x = new THREE.Mesh(q, mt); x.frustumCulled = false; if (o.jelly) x.renderOrder = 3; g.add(x); }
     m.geo.computeBoundingSphere(); const s = m.geo.boundingSphere!; g.children.forEach((c) => c.position.copy(s.center).negate()); const out = new THREE.Group(); out.add(g); out.scale.setScalar((SMALL[id] ?? 1) / s.radius); return { out, mats };
   }
   private light(k: number) {

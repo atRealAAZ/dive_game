@@ -49,6 +49,6 @@ export class Streams {
   get(id: string) { return this.all.find((s) => s.id === id)!; }
   /** Geeft terug hoe sterk de speler wordt meegevoerd (0..1). */
   update(dt: number, p: THREE.Vector3, push: THREE.Vector3, shrines: number, calm: boolean) {
-    let m = 0; const f = v3(); for (const s of this.all) { const T = shrines < s.from ? 0 : s.id === 'tunnel' && calm ? 0.35 : 1; s.k += (T - s.k) * Math.min(1, dt * 0.8); s.mesh.visible = s.k > 0.02 && s.box.distanceToPoint(p) < 85; (s.mesh.material as THREE.ShaderMaterial).uniforms.uK.value = s.k; const k = s.force(p, f); if (k > m) m = k; if (k > 0) push.addScaledVector(f, dt * 1.95); } this.inside = m; return m;
+    let m = 0; const f = v3(); for (const s of this.all) { const T = shrines < s.from ? 0 : s.id === 'tunnel' && calm ? 0.35 : 1; s.k += (T - s.k) * Math.min(1, dt * 0.8); s.mesh.visible = s.k > 0.02 && s.box.distanceToPoint(p) < 85; (s.mesh.material as THREE.ShaderMaterial).uniforms.uK.value = s.k * (1 + 1.6 * smooth(-90, -20, p.y)); const k = s.force(p, f); if (k > m) m = k; if (k > 0) push.addScaledVector(f, dt * 1.95); } this.inside = m; return m;
   }
 }

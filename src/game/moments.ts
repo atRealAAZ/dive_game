@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Mesher, hex, mixRGB, type Def, type Paint } from '../geo/mesher';
-import { MODELS } from '../creatures/models';
+import { MODELS, SKIN } from '../creatures/models';
 import { mat, type UMat } from '../render/materials';
 import { clamp, damp, lerp, lookQuat, noise3, rng, smooth, TAU, v3 } from '../core/math';
 import { writeSave } from '../core/save';
@@ -24,7 +24,7 @@ export class Whale implements Mount {
       m.fin([s * 0.02, 0.22, -6.1], [s * 0.02, 0.22, -6.9], [s * 2.5, 0.25, -7.6], [s * 2.3, 0.25, -8.1], { paint: (_u, v, p) => [mixRGB(D, W, clamp(noise3(p.x * 2, 1, p.z * 2) * 0.7 + v * 0.1)), 0.03], def: fl }, 9, 12, -0.5);
       m.ball(s * 1.22, -0.05, 4.1, [0.05, 0.1, 0.12], { paint: 0x0a0d10 }, 10, 8); m.tube(Array.from({ length: 16 }, (_, i) => { const v = i / 15; return v3(s * lerp(0.4, 1.3, Math.pow(v, 0.55)), -0.1 - 0.32 * Math.sin(v * 2.2), lerp(6.25, 3.9, v)); }), () => 0.035, { paint: 0x11181e }, 5, 30);
     }
-    this.mt = mat({ swim: [0, 0, 0.75, 0], double: true, shiny: true }); const geo = m.build(), x = new THREE.Mesh(geo, this.mt); MODELS.bultrug = () => ({ geo, o: { double: true, shiny: true }, size: 14 }); x.frustumCulled = false; x.scale.setScalar(1.25); this.group.add(x); this.group.visible = false;
+    this.mt = mat({ swim: [0, 0, 0.75, 0], double: true, shiny: true, skin: SKIN.bultrug }); const geo = m.build(), x = new THREE.Mesh(geo, this.mt); MODELS.bultrug = () => ({ geo, o: { double: true, shiny: true }, size: 14 }); x.frustumCulled = false; x.scale.setScalar(1.25); this.group.add(x); this.group.visible = false;
   }
   back(o = v3()) { return o.set(0, 1.95, 0.4).applyQuaternion(this.quat).add(this.pos); }
   update(dt: number, g: Game) {
@@ -53,7 +53,7 @@ const TC = v3(0, -100, -322), NF = 760;
 export class Tornado {
   mesh: THREE.InstancedMesh; private mt: UMat; private a = new Float32Array(NF * 4); k = 0; private burst = 0; private rest = 0; private inT = 0; private m4 = new THREE.Matrix4(); private rung = false;
   constructor() {
-    const g = MODELS.bijlvis().geo, r = rng(77), m = this.mt = mat({ inst: true, swim: [0.09, 7, 0, 0], shiny: true }), geo = g.clone(); const c = new Float32Array(NF * 3), h = new Float32Array(NF * 2);
+    Mesher.lod = 0.5; const g = MODELS.bijlvis().geo, r = rng(77), m = this.mt = mat({ inst: true, swim: [0.09, 7, 0, 0], shiny: true, skin: SKIN.bijlvis }), geo = g; Mesher.lod = 1; const c = new Float32Array(NF * 3), h = new Float32Array(NF * 2);
     for (let i = 0; i < NF; i++) { const s = 0.85 + r() * 0.35; c.set([s, s * 1.02, s * 1.05], i * 3); h.set([r() * 6.28, 0.8 + r() * 0.5], i * 2); this.a.set([r(), r(), r(), r()], i * 4); } geo.setAttribute('aICol', new THREE.InstancedBufferAttribute(c, 3)); geo.setAttribute('aIPh', new THREE.InstancedBufferAttribute(h, 2)); this.mesh = new THREE.InstancedMesh(geo, m, NF); this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
   update(dt: number, g: Game) {
@@ -62,7 +62,7 @@ export class Tornado {
     if (inside && this.k > 0.4) { const s = v3(P.z - TC.z, 0, TC.x - P.x).normalize(); g.p.push.addScaledVector(s, dt * 7).add(v3(0, dt * 4.5, 0)); if (!this.rung) { this.rung = true; g.audio.swirl(); } if (Math.random() < dt * 20) g.motes.add(P, new THREE.Color(0xbfe8ff), { v: v3((Math.random() - 0.5) * 3, 3, (Math.random() - 0.5) * 3), life: 2, s: 0.14, spread: 2.4, k: 1.2 }); }
     // midden in de zuil trekt hij strak, en spat dan als vuurwerk uiteen
     if (this.inT > 6.5) { this.inT = 0; this.burst = 1; this.rest = 26; this.rung = false; g.audio.swirlOut(); for (const c of [0xdff4ff, 0x9fe0ff, 0xfff0c8]) g.motes.burst(P, new THREE.Color(c), 26, 9, 2.6, 0.2); if (!g.save.moments.includes('wervel')) { g.save.moments.push('wervel'); writeSave(g.save); } }
-    const q = new THREE.Quaternion(), p = v3(), f = v3(), sc = v3(1.5, 1.5, 1.5); for (let i = 0; i < NF; i++) {
+    const q = new THREE.Quaternion(), p = v3(), f = v3(), sc = v3(1.8, 1.8, 1.8); for (let i = 0; i < NF; i++) {
       const [u, w, x, y] = [this.a[i * 4], this.a[i * 4 + 1], this.a[i * 4 + 2], this.a[i * 4 + 3]], h = (u - 0.5) * 44, tw = Math.sin(t * 0.5 + u * 9) * 1.4, base = lerp(24 + w * 16, lerp(7.2, 4.4, tight) + w * 3.6 + Math.abs(h) * 0.1 + tw, this.k), R = base + (1 - Math.pow(1 - this.burst, 3)) * (14 + w * 24), sp = lerp(0.12, lerp(0.75, 1.5, tight), this.k) * (0.8 + 0.4 * w), a = x * TAU; this.a[i * 4 + 2] = x + (dt * sp) / TAU;
       p.set(TC.x + Math.cos(a) * R, TC.y + h + Math.sin(t * 0.8 + y * TAU) * 0.8, TC.z + Math.sin(a) * R); f.set(-Math.sin(a), 0.12 * Math.sin(t + y * 9) + (1 - this.k) * 0.1, Math.cos(a)); if (this.burst > 0.4) f.add(v3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(2)); f.normalize();
       const dp = p.distanceTo(P); if (dp < 2.2) p.addScaledVector(v3().copy(p).sub(P).normalize(), 2.2 - dp); this.m4.compose(p, lookQuat(f, q), sc); this.mesh.setMatrixAt(i, this.m4);

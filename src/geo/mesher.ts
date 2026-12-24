@@ -67,21 +67,26 @@ export class Mesher {
     return this.add(pos, idx, uv, o);
   }
   /** Vissenlijf langs +Z. Profiel: [z, halve breedte, hoogte boven, hoogte onder, y-midden]. */
-  body(prof: number[][], o: Part, nu = 16, nv = 26, sq = 1) {
+  body(prof: number[][], o0: Part, nu = 16, nv = 26, sq = 1) {
     const n = prof.length;
+    // de eerste en laatste twee ringen vormen een ronde afsluiting: nooit een open of platte kop
+    const E = 3 / (nv + 6), rm = (v: number) => clamp((v - E) / (1 - 2 * E)), ds = Math.sign(prof[0][0] - prof[n - 1][0]), { paint: P, def: D, bone: B } = o0;
+    const o: Part = { ...o0, paint: typeof P === 'function' ? (u, v, p) => P(u, rm(v), p) : P, def: D && ((p, u, v) => D(p, u, rm(v))), bone: typeof B === 'function' ? (u, v) => B(u, rm(v)) : B }; nv += 6;
     const at = (v: number, k: number) => {                       // catmull-rom door het profiel
       const x = v * (n - 1), i = Math.min(n - 2, Math.floor(x)), t = x - i;
       const g = (q: number) => prof[clamp(q, 0, n - 1)][k] ?? 0, a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2);
       return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
     };
-    return this.grid(nu, nv, (u, v, p) => {
-      const a = u * Math.PI * 2, s = Math.sin(a), c = Math.cos(a);
-      const w = Math.max(0.0005, at(v, 1)), h = Math.max(0.0005, c > 0 ? at(v, 2) : at(v, 3));
-      p.set(Math.sign(s) * Math.pow(Math.abs(s), sq) * w, Math.sign(c) * Math.pow(Math.abs(c), sq) * h + at(v, 4), at(v, 0));
+    return this.grid(nu, nv, (u, v0, p) => {
+      const a = u * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), v = rm(v0), e = v0 < E ? 1 - v0 / E : v0 > 1 - E ? -(1 - (1 - v0) / E) : 0, q = Math.sqrt(Math.max(0, 1 - e * e));
+      const w = Math.max(0.0005, at(v, 1)), h = Math.max(0.0005, c > 0 ? at(v, 2) : at(v, 3)), z = e * ds * Math.min(w, (at(v, 2) + at(v, 3)) / 2) * 0.75;
+      p.set(Math.sign(s) * Math.pow(Math.abs(s), sq) * w * q, Math.sign(c) * Math.pow(Math.abs(c), sq) * h * q + at(v, 4), at(v, 0) + z);
     }, o, true);
   }
   /** Vin of vleugel tussen een wortellijn (a->b) en een punt- of randlijn (c->d), met bolling. */
-  fin(a: number[], b: number[], c: number[], d: number[], o: Part, nu = 6, nv = 5, curve = 0, notch = 0) {
+  fin(a: number[], b: number[], c: number[], d: number[], o0: Part, nu = 6, nv = 5, curve = 0, notch = 0) {
+    // gloed + 10 = dun: de shader laat er licht doorheen vallen; de honderdtallen zijn de plek langs de vin (voor de stralen)
+    const pt = o0.paint, flat = typeof pt === 'number' ? hex(pt) : Array.isArray(pt) ? (pt as RGB) : null, o: Part = { ...o0, paint: (u, v, p) => { const [c, g] = flat ? [flat, o0.glow ?? 0] : (pt as Paint)(u, v, p); return [c, (g ?? o0.glow ?? 0) + 10 + 100 * Math.round(u * 63)]; } }; nu = Math.ceil(nu * 1.7); nv = Math.ceil(nv * 1.3);
     return this.grid(nu, nv, (u, v, p) => {
       const r = [0, 1, 2].map((i) => lerp(a[i], b[i], u)), t = [0, 1, 2].map((i) => lerp(c[i], d[i], u));
       const n = notch * Math.sin(u * Math.PI), e = Math.sin(v * Math.PI * 0.5) * curve, rd = notch ? 0 : 0.26 * Math.pow(Math.abs(2 * u - 1), 3) * v, k = v * (1 - n - rd);

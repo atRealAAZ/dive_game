@@ -156,6 +156,10 @@ export class Flora {
       this.sets.push({ mesh: im, low: lm, near: k === 'cap' || k === 'fern' || k === 'tree' ? 22 : k === 'pebble' ? 15 : 7, far: d.far, c: im.boundingSphere!.center, r: im.boundingSphere!.radius }); this.count += l.length;
     }
   }
+  /** Voor de schaduwkaart: alleen de eenvoudige planten, en alleen in de buurt. */
+  casters() { return this.sets.map((s) => s.low); }
+  shadow(on: boolean, p: THREE.Vector3, r: number) { for (const s of this.sets) { if (on) { this.keep.push(s.low.visible); s.low.visible = s.c.distanceTo(p) - s.r < r; } else s.low.visible = this.keep.shift()!; } }
+  private keep: boolean[] = [];
   cull(cam: THREE.Vector3, far: number, q = 1) { for (const s of this.sets) { const d = s.c.distanceTo(cam) - s.r, on = d < Math.min(far * 0.92, s.far * q), near = d < s.near * q; s.mesh.visible = on && near; s.low.visible = on && !near; } }
 }
 void M4;
