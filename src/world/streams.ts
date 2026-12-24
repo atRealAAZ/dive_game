@@ -5,18 +5,18 @@ import { NODES } from './nav';
 import type { Terrain } from './terrain';
 
 /** Routes door het water waar een stroming loopt. Wie erin zwemt, wordt meegenomen. */
-const ROUTES: { id: string; via: string[]; speed: number; color: number }[] = [
-  { id: 'wier', via: ['kelp', 'w4', 's1'], speed: 8, color: 0xd8fff4 },
-  { id: 'boog', via: ['east', 'w2', 'arch', 'w3', 's1'], speed: 8, color: 0xd8fff4 },
-  { id: 'kloof', via: ['mid2', 'floorN', 'w6', 's2'], speed: 9, color: 0xa8dcff },
-  { id: 'grot', via: ['whale', 'whaleS', 't4', 's3e'], speed: 9, color: 0x7ff0e0 },
-  { id: 'tunnel', via: ['s3', 'w7', 't5', 't5b', 'gate4', 'fields'], speed: 7, color: 0xb8a0ff },
-  { id: 'woud', via: ['fields', 'w9', 'forestW'], speed: 9, color: 0xe0b0ff },
+const ROUTES: { id: string; via: string[]; speed: number; color: number; from: number }[] = [   // from: pas als zoveel heiligdommen wakker zijn
+  { id: 'wier', via: ['kelp', 'w4', 's1'], speed: 8, color: 0xd8fff4, from: 0 },
+  { id: 'boog', via: ['east', 'w2', 'arch', 'w3', 's1'], speed: 8, color: 0xd8fff4, from: 0 },
+  { id: 'kloof', via: ['mid2', 'floorN', 'w6', 's2'], speed: 9, color: 0xa8dcff, from: 1 },
+  { id: 'grot', via: ['whale', 'whaleS', 't4', 's3e'], speed: 9, color: 0x7ff0e0, from: 2 },
+  { id: 'tunnel', via: ['w7', 't5', 't5b', 'gate4', 'fields'], speed: 7, color: 0xb8a0ff, from: 3 },
+  { id: 'woud', via: ['fields', 'w9', 'forestW'], speed: 9, color: 0xe0b0ff, from: 3 },
 ];
 const R = 4.2, STEP = 2;
 
 class Stream {
-  pts: THREE.Vector3[] = []; tan: THREE.Vector3[] = []; mesh: THREE.InstancedMesh; box = new THREE.Box3(); k = 1;
+  pts: THREE.Vector3[] = []; tan: THREE.Vector3[] = []; mesh: THREE.InstancedMesh; box = new THREE.Box3(); k = 0; from = 0;
   constructor(public id: string, via: string[], public speed: number, color: number, w: Terrain, seed: number) {
     const c = new THREE.CatmullRomCurve3(via.map((n) => NODES[n].clone()), false, 'centripetal'), n = Math.max(4, Math.round(c.getLength() / STEP)); this.pts = c.getSpacedPoints(n);
     // de route wegduwen van rots, en daarna gladstrijken
@@ -45,10 +45,10 @@ class Stream {
 
 export class Streams {
   group = new THREE.Group(); all: Stream[]; inside = 0;
-  constructor(w: Terrain) { this.all = ROUTES.map((r, i) => new Stream(r.id, r.via, r.speed, r.color, w, 60 + i)); for (const s of this.all) this.group.add(s.mesh); }
+  constructor(w: Terrain) { this.all = ROUTES.map((r, i) => new Stream(r.id, r.via, r.speed, r.color, w, 60 + i)); this.all.forEach((s, i) => { s.from = ROUTES[i].from; this.group.add(s.mesh); }); }
   get(id: string) { return this.all.find((s) => s.id === id)!; }
   /** Geeft terug hoe sterk de speler wordt meegevoerd (0..1). */
-  update(dt: number, p: THREE.Vector3, push: THREE.Vector3) {
-    let m = 0; const f = v3(); for (const s of this.all) { s.mesh.visible = s.k > 0.02 && s.box.distanceToPoint(p) < 85; (s.mesh.material as THREE.ShaderMaterial).uniforms.uK.value = s.k; const k = s.force(p, f); if (k > m) m = k; if (k > 0) push.addScaledVector(f, dt * 1.95); } this.inside = m; return m;
+  update(dt: number, p: THREE.Vector3, push: THREE.Vector3, shrines: number, calm: boolean) {
+    let m = 0; const f = v3(); for (const s of this.all) { const T = shrines < s.from ? 0 : s.id === 'tunnel' && calm ? 0.35 : 1; s.k += (T - s.k) * Math.min(1, dt * 0.8); s.mesh.visible = s.k > 0.02 && s.box.distanceToPoint(p) < 85; (s.mesh.material as THREE.ShaderMaterial).uniforms.uK.value = s.k; const k = s.force(p, f); if (k > m) m = k; if (k > 0) push.addScaledVector(f, dt * 1.95); } this.inside = m; return m;
   }
 }

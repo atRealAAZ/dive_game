@@ -44,6 +44,7 @@ export const SPECIES: Species[] = [
 
 /** De drie grote wezens: geen soort om te observeren, wel iets om te overleven. */
 export const GIANTS = [
+  { id: 'bultrug', name: 'Bultrug', zone: 0, depth: '0 – 200 m', color: 0xcfe4f0, clue: 'Zijn lied hoor je van ver. Hij komt langs als je je hier thuis voelt.', fact: 'Zingt urenlang. Wie rustig op zijn rug gaat liggen, brengt hij een eind op weg.' },
   { id: 'witpunthaai', name: 'Oceanische witpunthaai', zone: 1, depth: '0 – 1.000 m', color: 0xc8d4d8, fact: 'Cirkelt eerst, twijfelt lang, en komt dan recht op je af.' },
   { id: 'reuzeninktvis', name: 'Reuzeninktvis', zone: 2, depth: '300 – 1.000 m', color: 0xff7a60, fact: 'Ogen zo groot als borden. Ze missen geen enkel licht.' },
   { id: 'dover', name: 'De Dover', zone: 3, depth: '10.920 m', color: 0xffe9cf, clue: 'Er zwaait iemand bij het hart. Maar hier komt nooit iemand.', fact: 'Zo bang in het donker dat hij alle lichten bij zich hield. Nu houdt hij jou bij zich.' },

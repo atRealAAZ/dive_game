@@ -113,6 +113,11 @@ export class Audio {
     if (cue === 'lost') this.tone(105 * low, t, 0.5, 0.2, 1.8, 0.09, 'sine', this.wet, x, 0.6); if (cue === 'call') { this.tone(58, t, 1.6, 1.4, 3.5, 0.16, 'sine', this.wet, x, 0.62); this.tone(87, t + 0.7, 1.4, 1, 3, 0.08, 'triangle', this.wet, x, 0.75); }
   }
   faint() { if (!this.ctx) return; const t = this.ctx.currentTime; this.tone(220, t, 0.3, 0.4, 3, 0.12, 'sine', this.wet, 0, 0.35); this.tone(110, t, 0.3, 0.8, 3, 0.16, 'triangle', this.wet, 0, 0.4); }
+  /** De bultrug: lange, glijdende tonen vlakbij. */
+  whaleSong(p: THREE.Vector3, cam: THREE.Camera) { if (!this.ctx) return; const x = this.pan(p, cam); let s = this.ctx.currentTime + 0.05; for (const [f, l, g, gl] of [[196, 2.4, 0.10, 1.5], [294, 1.6, 0.08, 0.62], [147, 3.0, 0.12, 1.34], [392, 1.2, 0.05, 0.5]] as const) { this.tone(f, s, l * 0.3, l * 0.3, l * 0.5, g, 'sine', this.wet, x, gl); this.tone(f * 0.5, s, l * 0.3, l * 0.3, l * 0.5, g * 0.9, 'triangle', this.lp, x, gl); s += l * 0.85; } }
+  /** In de vissenzuil: een ladder van klokjes die omhoog draait. */
+  swirl() { if (!this.ctx) return; const t = this.ctx.currentTime; for (let i = 0; i < 26; i++) this.bell(220 * semi(step7(MODES[1], i % 13)), t + i * 0.24 - i * i * 0.002, 0.03 + i * 0.0012, Math.sin(i) * 0.7); }
+  swirlOut() { if (!this.ctx) return; const t = this.ctx.currentTime; [0, 3, 7, 10, 12, 15, 19, 24].forEach((s, i) => this.bell(440 * semi(s), t + i * 0.035, 0.07, i % 2 ? 0.6 : -0.6)); this.puff(t, 1.6, 0.35, 400, 2600, 0.6, 'bandpass', 0.8); this.themeT = 1.5; }
   // ---- de Dover ----
   /** Hij neuriet jouw thema na, maar het klopt niet. */
   mimic(p: THREE.Vector3, cam: THREE.Camera) { if (!this.ctx) return; const x = this.pan(p, cam); this.line(TA.slice(0, 4), this.ctx.currentTime + 0.05, 293.7, LOCRIAN, 0.8, (f, at, l, i) => { for (const d of [-0.32, 0.27]) this.tone(f * semi(d - i * 0.12), at, 0.09, l * 0.75, 0.6, 0.03, 'sine', this.wet, x, i === 3 ? 0.86 : 0.985); }); }

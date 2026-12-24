@@ -35,7 +35,7 @@ export class Foe {
     const e = this.body.echo; e.pos.set(6.5, H.y + 5.5, H.z + 17); e.onT = 1; e.lampT = 1; e.wave = 0; e.twist = 0; e.tether = 0.62; lookQuat(v3(0, 0, -1), e.quat); this.body.reset(v3(6, H.y + 14, H.z + 7), v3(0, -0.45, 1)); this.body.group.visible = true; this.body.veil = 1; this.body.jawT = 0.05; this.body.pose = 'swim';
   }
   /** Draait de blik van de duiker zachtjes naar een punt. */
-  private turnTo(q: THREE.Vector3, k: number, dt: number) { const p = this.g.p, d = q.clone().sub(p.cam.position).normalize(); let y = Math.atan2(d.x, d.z) - p.yaw; y = Math.atan2(Math.sin(y), Math.cos(y)); p.yaw += y * damp(k, dt); p.pitch += (Math.asin(clamp(d.y, -0.95, 0.95)) - p.pitch) * damp(k, dt); }
+  turnTo(q: THREE.Vector3, k: number, dt: number) { const p = this.g.p, d = q.clone().sub(p.cam.position).normalize(); let y = Math.atan2(d.x, d.z) - p.yaw; y = Math.atan2(Math.sin(y), Math.cos(y)); p.yaw += y * damp(k, dt); p.pitch += (Math.asin(clamp(d.y, -0.95, 0.95)) - p.pitch) * damp(k, dt); }
   private move(to: THREE.Vector3, sp: number, turn: number, dt: number, acc = 2.5) {
     const b = this.body, w = this.g.w, d = v3().copy(to).sub(b.pos), L = d.length(); if (L > 0.01) b.dir.lerp(d.multiplyScalar(1 / L), damp(turn, dt)).normalize(); this.sp += (sp - this.sp) * damp(acc, dt); b.pos.addScaledVector(b.dir, this.sp * dt); const h = { d: 0, n: v3() }; w.query(b.pos, h); if (h.d < 2.9) b.pos.addScaledVector(h.n, (2.9 - h.d) * 0.5); return L;
   }
@@ -136,7 +136,7 @@ export class Foe {
     const g = this.g; this.danger += ((this.state === 'free' ? 0 : want) - this.danger) * damp(want > this.danger ? 3 : 1.4, dt); for (let i = 0; i < 3; i++) if (this.state !== 'daze' && this.state !== 'last' && this.state !== 'free') this.body.warm[i] += ((i < this.round ? 1 : 0) - this.body.warm[i]) * damp(1, dt);
     this.body.update(dt, g.w); for (const d of this.decoys) if (d.on > 0.02 || d.onT > 0) d.update(dt, d.pos.clone().add(v3(0.6, 9, -0.5)), g.t); this.shade();
   }
-  shade() { if (this.dark < 0.01) return; const H = this.g.st.heart.pos, left = Math.max(0.35, 1 - this.round * 0.14); G.uDark.value.set(H.x, H.y, H.z, Math.max(1, 108 * this.dark * left)); }
+  shade() { const c = this.g.moments.chase; if (c.on) { const p = this.g.p.pos; G.uDark.value.set(p.x, p.y, p.z, 1 + 44 * smooth(0, 2, c.t)); return; } if (this.dark < 0.01) return; const H = this.g.st.heart.pos, left = Math.max(0.35, 1 - this.round * 0.14); G.uDark.value.set(H.x, H.y, H.z, Math.max(1, 108 * this.dark * left)); }
   /** Het visje dat overbleef zwemt voortaan met je mee. */
   private petUpdate(dt: number) {
     const g = this.g, has = g.save.foe >= 4 || this.petOn > 0; this.pet.visible = has; if (!has) return; this.group.visible = true; const P = g.p.pos, t = g.t; if (this.petP.distanceTo(P) > 30) this.petP.copy(P).add(v3(0, 1, -2)); const shy = this.state === 'free' ? smooth(12, 6.5, this.st) : 0, c = g.p.cam.position, s = v3(P.z - c.z, 0, c.x - P.x).normalize();

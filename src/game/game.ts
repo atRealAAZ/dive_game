@@ -20,6 +20,7 @@ import { Album } from './album';
 import { Ending } from './ending';
 import { Foe } from './foe';
 import { Streams } from '../world/streams';
+import { Moments, type Mount } from './moments';
 import { UI } from './ui';
 
 /** Veilige diepte per pak (y). Dieper mag, maar niet lang. */
@@ -31,13 +32,13 @@ type Mode = 'load' | 'title' | 'play' | 'pause' | 'log' | 'end';
 
 export class Game {
   save = loadSave(); set = loadSettings(); mode: Mode = 'load'; private back: Mode = 'title'; t = 0;
-  r: THREE.WebGLRenderer; scene = new THREE.Scene(); input: Input; audio = new Audio(); ui: UI; post: Post; env!: Environment; w!: Terrain; st!: Structures; flora!: Flora; fauna!: Fauna; p!: Player; motes = new Motes(); album!: Album; ending!: Ending; foe!: Foe; streams!: Streams;
+  r: THREE.WebGLRenderer; scene = new THREE.Scene(); input: Input; audio = new Audio(); ui: UI; post: Post; env!: Environment; w!: Terrain; st!: Structures; flora!: Flora; fauna!: Fauna; p!: Player; motes = new Motes(); album!: Album; ending!: Ending; foe!: Foe; streams!: Streams; moments!: Moments;
   shark!: Shark; squid!: Squid; colossus!: Colossus; private ctx!: Ctx;
   pressure = 0; hurt = 0; private hurtAt = 0; danger = 0; faint = 0; private fade = 0; private fadeT = 1; private strain = 0;
   prog: Record<string, number> = {}; watching: Animal | null = null; private tickAt = 0; private calmFor = 0;
   wake = 0; private wk = 0; private wakeI = -1; private idle = 0; private wispT = 0; private wisp: { p: THREE.Vector3; path: THREE.Vector3[]; i: number; life: number } | null = null; goalName = ''; nodes = NODES; nav = { nearest, route };
   private q = 0; private qCap = 0; private frames: number[] = []; private last = 0; private lastTick = 0; private good = 0; private trail: number[] = []; private hold = 0; stats = { fps: 0, calls: 0, tris: 0, ms: 0 }; overlay = false; debug = new URLSearchParams(location.search).has('debug'); god = false; auto = true;
-  private stall = 0; private overT = 0; private wayT = 0; private wayP: THREE.Vector3 | null = null; riding: Animal | null = null; rideT = 0;
+  private stall = 0; private overT = 0; private wayT = 0; private wayP: THREE.Vector3 | null = null; riding: Mount | null = null; rideT = 0;
   private lampHint = 0; private moved = 0; private titleT = 0; private near8: { pos: THREE.Vector3; color: THREE.Color; r: number; k: number }[] = []; private seen: Set<string> = new Set();
 
   constructor(private canvas: HTMLCanvasElement, root: HTMLElement) {
@@ -57,13 +58,13 @@ export class Game {
     this.env = new Environment({ snow: 2600 }); this.w = new Terrain(); for (const k of this.w.build()) if (performance.now() - c > 24) { this.ui.load(k * 0.72); await nap(); c = performance.now(); }
     this.ui.load(0.74); await nap(); this.st = new Structures(this.w); this.ui.load(0.8); await nap(); this.flora = new Flora(this.w, this.st.clear); this.ui.load(0.86); await nap(); this.fauna = new Fauna(this.w, this.flora);
     this.shark = new Shark(); this.squid = new Squid(); this.colossus = new Colossus(); await nap(); this.p = new Player(this.w, this.env.bubbles);
-    this.p.onExhale = () => this.audio.breathe(this.strain, true); this.p.onDash = () => this.audio.dash(); this.p.onKick = (at, n) => { this.audio.kick(); for (let i = 0; i < 16; i++) this.motes.add(at, G.uFogUp.value, { v: n.clone().multiplyScalar(1.5).add(v3((Math.random() - 0.5) * 3, Math.random() * 1.6, (Math.random() - 0.5) * 3)), life: 1.5, s: 0.32, spread: 0.3, k: 0.22 }); }; this.ending = new Ending(this); await nap(); this.foe = new Foe(this); this.streams = new Streams(this.w); this.album = new Album(this.env);
+    this.p.onExhale = () => this.audio.breathe(this.strain, true); this.p.onDash = () => this.audio.dash(); this.p.onKick = (at, n) => { this.audio.kick(); for (let i = 0; i < 16; i++) this.motes.add(at, G.uFogUp.value, { v: n.clone().multiplyScalar(1.5).add(v3((Math.random() - 0.5) * 3, Math.random() * 1.6, (Math.random() - 0.5) * 3)), life: 1.5, s: 0.32, spread: 0.3, k: 0.22 }); }; this.ending = new Ending(this); await nap(); this.foe = new Foe(this); this.streams = new Streams(this.w); this.moments = new Moments(this); this.album = new Album(this.env);
     this.ctx = { w: this.w, p: this.p, t: 0, safe: false, hurt: (k, from, f) => this.hit(k, from, f), cue: (who, c2, pos) => { this.audio.cue(who, c2, pos, this.p.cam); if (c2 === 'charge') this.p.shake = Math.max(this.p.shake, 0.25); if (c2 === 'miss') { this.p.shake = Math.max(this.p.shake, 0.4); this.met(who); } if (c2 === 'warn' && who === 'shark') this.hint('dash2', '<b>Shift</b> wegschieten'); if ((c2 === 'warn' && who === 'squid') || (c2 === 'near' && who === 'colossus')) this.hint('dark' + who, '<b>F</b> lamp uit'); } };
-    this.scene.add(this.st.group, this.flora.group, this.w.group, this.fauna.group, this.shark.group, this.squid.group, this.colossus.group, this.env.group, this.p.diver.root, this.p.diver.ribbon.mesh, this.motes.points, this.foe.group, this.streams.group);
+    this.scene.add(this.st.group, this.flora.group, this.w.group, this.fauna.group, this.shark.group, this.squid.group, this.colossus.group, this.env.group, this.p.diver.root, this.p.diver.ribbon.mesh, this.motes.points, this.foe.group, this.streams.group, this.moments.group);
     for (const v of VENTS) this.st.glows.push({ pos: v, color: new THREE.Color(0xff8a40), r: 26, k: 1.2 });
     this.ui.load(0.9); await nap(); this.ui.thumbs = this.album.thumbs(this.r); this.ui.load(0.95); await nap(); this.apply(); this.spawn(this.save.checkpoint);
     // alle shaders alvast klaarzetten, dan hapert er onderweg niets
-    for (const g of [this.shark.group, this.squid.group, this.colossus.group, this.foe.group, this.foe.body.group, this.foe.body.echo.group]) g.visible = true; this.scene.traverse((o) => { if (o instanceof THREE.Mesh) o.userData.v = o.visible; }); this.r.compile(this.scene, this.p.cam); this.shark.group.visible = this.squid.group.visible = this.colossus.group.visible = false; this.foe.stop(); this.step(1 / 60, true); this.draw(); this.ui.load(1); await nap(); this.ui.loaded(this.save); this.toTitle();
+    for (const g of [this.shark.group, this.squid.group, this.colossus.group, this.foe.group, this.foe.body.group, this.foe.body.echo.group, this.moments.whale.group, this.moments.tornado.mesh, this.foe.pet]) g.visible = true; this.scene.traverse((o) => { if (o instanceof THREE.Mesh) o.userData.v = o.visible; }); this.r.compile(this.scene, this.p.cam); this.shark.group.visible = this.squid.group.visible = this.colossus.group.visible = false; this.foe.stop(); this.moments.stop(); this.moments.tornado.mesh.visible = false; this.step(1 / 60, true); this.draw(); this.ui.load(1); await nap(); this.ui.loaded(this.save); this.toTitle();
   }
   /** Zet de wereld in de toestand van het opslagbestand. */
   private apply() {
@@ -77,7 +78,7 @@ export class Game {
   spotOf(id: string) { return this.st.rests.find((r) => r.id === id)?.spawn ?? this.st.shrines.find((h) => h.id === id)?.standing ?? START; }
   spawn(id: string) {
     const p = this.spotOf(id).clone(); let yaw = Math.PI; if (id !== 'start') { const g = this.goal(), path = g ? route(nearest(p, (n) => this.w.visible(p, n, 0.4)), g.node) : []; const n = path.map((k) => NODES[k]).find((k) => k.distanceTo(p) > 9); if (n) yaw = Math.atan2(n.x - p.x, n.z - p.z); }
-    if (this.riding) { this.riding.ridden = false; this.riding = null; } this.overT = 0; this.p.teleport(p, yaw); this.wake = this.wk = 0; this.wakeI = -1; this.pressure = this.hurt = 0; this.fade = 0; this.fadeT = 1; this.shark?.rest(60); this.squid?.rest(60); if (this.colossus.state !== 'patrol' || this.colossus.pos.distanceTo(p) < 60) { let b = Colossus.PATH[0]; for (const q of Colossus.PATH) if (q.distanceTo(p) > b.distanceTo(p)) b = q; this.colossus.reset(b, v3(-1, 0, 0)); } this.colossus.timer = 25; this.foe?.stop(); this.audio.quietT = 1; for (const c of this.motes.companions) c.p.copy(p); for (const h of this.st.shrines) h.awake = h.target;
+    if (this.riding) { this.riding.ridden = false; this.riding = null; } this.overT = 0; this.p.teleport(p, yaw); this.wake = this.wk = 0; this.wakeI = -1; this.pressure = this.hurt = 0; this.fade = 0; this.fadeT = 1; this.shark?.rest(60); this.squid?.rest(60); if (this.colossus.state !== 'patrol' || this.colossus.pos.distanceTo(p) < 60) { let b = Colossus.PATH[0]; for (const q of Colossus.PATH) if (q.distanceTo(p) > b.distanceTo(p)) b = q; this.colossus.reset(b, v3(-1, 0, 0)); } this.colossus.timer = 25; this.moments?.stop(); this.foe?.stop(); this.audio.quietT = 1; for (const c of this.motes.companions) c.p.copy(p); for (const h of this.st.shrines) h.awake = h.target;
   }
 
   // ---- schermen ----
@@ -91,7 +92,8 @@ export class Game {
 
   hint(id: string, text: string, s = 6) { if (this.save.hints.includes(id)) return; this.save.hints.push(id); this.ui.hint(text, s); }
   hit(k: number, from: THREE.Vector3, force: number) { if (this.god || this.faint > 0) return; this.hurt = Math.min(1.1, this.hurt + k); this.hurtAt = this.t; this.p.shake = 1; this.p.push.add(this.p.pos.clone().sub(from).normalize().multiplyScalar(force)); for (let i = 0; i < 26; i++) this.env.bubbles.emit(this.p.pos.x, this.p.pos.y, this.p.pos.z, 0.09, 0.7, 0, 0.6, 0); }
-  private met(who: string) { const id = { shark: 'witpunthaai', squid: 'reuzeninktvis', colossus: 'slaper' }[who]!; if (this.save.species.includes(id)) return; this.save.species.push(id); const s = GIANTS.find((x) => x.id === id)!; setTimeout(() => this.audio.discover(1, true, s.zone), 2500); writeSave(this.save); }
+  private met(who: string) { const id = { shark: 'witpunthaai', squid: 'reuzeninktvis', colossus: 'slaper' }[who]!; this.meet(id); }
+  meet(id: string) { if (this.save.species.includes(id)) return; this.save.species.push(id); const s = GIANTS.find((x) => x.id === id)!; setTimeout(() => this.audio.discover(1, true, s.zone), 2500); writeSave(this.save); }
 
   /** Waar moet de duiker nu heen? Eerst genoeg soorten, dan het heiligdom, dan verder. */
   goal(): { node: string; pos: THREE.Vector3 } | null {
@@ -108,14 +110,14 @@ export class Game {
     if (this.wake > 0) { this.wake -= dt; p.control = 0.15; const h = this.st.shrines[this.wakeI]; p.vel.lerp(h.standing.clone().add(v3(0, 0.6, 0)).sub(p.pos).multiplyScalar(0.6).clampLength(0, 2), damp(2, dt)); if (this.wake <= 0) { p.control = 1; this.wakeI = -1; } } else if (this.faint <= 0 && !E.on) p.control = playing ? this.foe.control : 1;
     if (this.faint > 0) p.control = 0; if (E.on) E.pre(dt); this.current(dt);
     if (inp && inp.hit('KeyF') && this.foe.lampLock) this.audio.click(false); else if (inp && inp.hit('KeyF')) { p.lamp = !p.lamp; this.audio.click(p.lamp); this.lampHint = -1; if (!this.save.hints.includes('lamp')) this.save.hints.push('lamp'); }
-    const fear = this.danger; p.breathRate = 1 + this.strain * 1.7 + fear * 0.6; p.update(dt, inp, this.strain); if (E.on) E.post(dt); else this.wakeCam(dt); if (playing && !E.on) this.foe.update(dt); else if (E.on) this.foe.idle(dt);
+    const fear = this.danger; p.breathRate = 1 + this.strain * 1.7 + fear * 0.6; p.update(dt, inp, this.strain); if (E.on) E.post(dt); else this.wakeCam(dt); if (playing && !E.on) { this.foe.update(dt); this.moments.update(dt); } else if (E.on) this.foe.idle(dt);
     if (playing && !E.on) { this.press(dt); this.guide(dt); this.pointer(dt); this.ride(dt); this.discover(dt); this.places(dt); this.teach(dt, inp!); }
     // bedreigingen
-    const th = this.active(), fo = this.foe.on && this.foe.state !== 'lure' ? this.foe.body.pos : null, scare = fo ?? (th && th.danger > 0.12 ? th.pos : null); const c = this.ctx; c.safe = this.safe() || this.wake > 0 || this.faint > 0; const run = playing && !E.on;
+    const th = this.active(), fo = (this.foe.on && this.foe.state !== 'lure') || this.moments.chase.on ? this.foe.body.pos : null, scare = fo ?? (th && th.danger > 0.12 ? th.pos : null); const c = this.ctx; c.safe = this.safe() || this.wake > 0 || this.faint > 0; const run = playing && !E.on;
     if (run) { this.shark.update(dt, c, y < -56 && y > -162 && p.pos.z > -440 && this.save.shrines >= 1); this.squid.update(dt, c, y < -166 && y > -288); } this.colossus.update(dt, c, (y < -296 && p.pos.z < -820 && !this.foe.on && !this.foe.near) || (E.on && E.t < 27)); this.foe.shade();
     if (run) for (const [q, who] of [[this.shark, 'shark'], [this.squid, 'squid']] as const) { if (q.group.visible && !q.seen && q.pos.distanceTo(p.pos) < 32 && this.w.visible(p.cam.position, q.pos, 0.2)) q.seen = true; if (q.state === 'leave' && q.seen) this.met(who); }
     this.lookAround(scare);
-    const dg = E.on ? 0 : Math.max(this.shark.danger, this.squid.danger, this.colossus.danger, this.foe.danger); this.env.gloom = E.on ? 0 : lerp(this.env.gloom, this.foe.gloom, damp(1.4, dt)); this.danger += (dg - this.danger) * damp(2, dt); this.env.darken += (this.danger * 0.8 - this.env.darken) * damp(1.2, dt);
+    const dg = E.on ? 0 : Math.max(this.shark.danger, this.squid.danger, this.colossus.danger, this.foe.danger, this.moments.chase.danger); this.env.gloom = E.on ? 0 : lerp(this.env.gloom, Math.max(this.foe.gloom, this.moments.chase.on ? 0.72 : 0), damp(1.4, dt)); this.danger += (dg - this.danger) * damp(2, dt); this.env.darken += (this.danger * 0.8 - this.env.darken) * damp(1.2, dt);
     const s: Senses = { pos: p.pos, vel: p.vel, noise: p.noise, cam: p.cam.position, lamp: p.lampK, scare, scareR: 30, still: p.still, look: p.look(), bubble: (q) => this.env.bubbles.emit(q.x, q.y, q.z, 0.1, 0.4) }; this.fauna.update(dt, this.t, s); this.watchGlow(dt);
     // sfeer: als de Slaper inademt, stroomt al het licht naar zijn bek
     if ((this.colossus.state === 'aim' || this.colossus.state === 'charge') && this.colossus.group.visible) for (let k = 0; k < 2; k++) if (Math.random() < dt * 40) this.motes.add(p.pos.clone().add(v3((Math.random() - 0.5) * 22, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 22)), new THREE.Color([0x9ff0ff, 0xffc0e8, 0xffe0a0][Math.floor(Math.random() * 3)]), { to: this.colossus.pos, pull: 1.6, life: 5, s: 0.2, k: 0.8 });
@@ -137,7 +139,7 @@ export class Game {
   active() { let b = null as Shark | Squid | Colossus | null; for (const q of [this.shark, this.squid, this.colossus]) if (q.group.visible && q.danger > (b?.danger ?? 0.02)) b = q; return b; }
   safe() { const P = this.p.pos; for (const r of this.st.rests) if (r.on && r.pos.distanceTo(P) < 13) return true; for (const h of this.st.shrines) if (h.pos.distanceTo(P) < 17) return true; return this.st.heart.pos.distanceTo(P) < 70 && this.found(3) >= HEART_NEED; }
   /** Zachte stroming aan de randen van de wereld. */
-  private current(dt: number) { const P = this.p.pos, v = v3(); if (P.y > -160) { v.x -= Math.sign(P.x) * smooth(178, 196, Math.abs(P.x)); if (P.z > 152) v.z -= smooth(152, 172, P.z); if (P.y > -138 && P.z < -418) v.z += smooth(-418, -436, P.z); } if (v.lengthSq() > 0) this.p.push.addScaledVector(v, dt * 19); }
+  private current(dt: number) { if (!this.p.mount && !this.ending.on && !this.foe.on && this.faint <= 0) this.streams.update(dt, this.p.pos, this.p.push, this.save.shrines, this.save.moments.includes('jacht')); const P = this.p.pos, v = v3(); if (P.y > -160) { v.x -= Math.sign(P.x) * smooth(178, 196, Math.abs(P.x)); if (P.z > 152) v.z -= smooth(152, 172, P.z); if (P.y > -138 && P.z < -418) v.z += smooth(-418, -436, P.z); } if (v.lengthSq() > 0) this.p.push.addScaledVector(v, dt * 19); }
 
   private press(dt: number) {
     const y = this.p.pos.y, over = LIMIT[Math.min(3, this.save.shrines)] - y; if (this.faint > 0) { this.faint -= dt; this.p.push.y += dt * 2.2; if (this.faint <= 0) { this.spawn(this.save.checkpoint); this.p.control = 1; } return; }
@@ -168,13 +170,15 @@ export class Game {
   /** Doet de duiker wat deze soort wil zien? */
   private trick(t: string, a: Animal) { const p = this.p; return t === 'still' ? p.still > 0.8 : t === 'lamp' ? p.lampK > 0.5 : t === 'dark' ? p.lampK < 0.5 : t === 'follow' ? p.vel.length() > 0.9 : t === 'ride' ? this.riding === a : p.sinceDash < 3; }
   showPips(s = 5, fresh = false) { const z = this.save.shrines; if (this.save.ended) return; const h = z < 3 ? this.st.shrines[z] : null; this.ui.pips(h ? h.count : this.st.heart.count, h ? h.need : HEART_NEED, h ? '#' + h.color.getHexString() : '#9fe8ff', fresh, s); }
-  /** Alles waar je op mee kunt liften: het punt op de rug, de richting en de vaart. */
+  /** Bovenop de rug van een dier waar je op mee kunt liften: het punt op de rug, de richting en de vaart. */
   private backOf(a: Animal, out: THREE.Vector3) { return out.set(0, a.s.id === 'manta' ? 0.75 : 1.15, a.s.id === 'manta' ? 0.1 : 0).multiplyScalar(a.s.scale).applyQuaternion(a.quat).add(a.pos); }
   private ride(dt: number) {
     const p = this.p, b = v3(); if (this.riding && !p.mount) { this.riding.ridden = false; this.riding = null; }
-    if (!this.riding && p.t > p.freeAt && this.faint <= 0) for (const a of this.fauna.all) if (a.s.trick === 'ride' && a.near < 9 && a.s.zone <= this.save.shrines && this.backOf(a, b).distanceTo(p.pos) < 2.3 * a.s.scale) { this.riding = a; a.ridden = true; this.rideT = 0; p.mount = { p: b.clone(), d: a.dir.clone(), v: a.speed }; this.audio.hold(); this.hint('letgo', '<b>Shift</b> of <b>Spatie</b> loslaten', 6); break; }
-    const a = this.riding; if (a && p.mount) { this.rideT += dt; this.backOf(a, p.mount.p); p.mount.d.copy(v3(0, 0, 1).applyQuaternion(a.quat)); p.mount.v = a.speed; }
+    const wh = this.moments.whale; if (!this.riding && wh.on && p.t > p.freeAt && wh.back(b).distanceTo(p.pos) < 3.4) this.grab(wh, b);
+    if (!this.riding && p.t > p.freeAt && this.faint <= 0) for (const a of this.fauna.all) if (a.s.trick === 'ride' && a.near < 9 && a.s.zone <= this.save.shrines && this.backOf(a, b).distanceTo(p.pos) < 2.3 * a.s.scale) { this.grab(a, b); break; }
+    const a = this.riding; if (a && p.mount) { this.rideT += dt; if (a === wh) wh.back(p.mount.p); else this.backOf(a as Animal, p.mount.p); p.mount.d.copy(v3(0, 0, 1).applyQuaternion(a.quat)); p.mount.v = a.speed; }
   }
+  private grab(a: Mount, b: THREE.Vector3) { this.riding = a; a.ridden = true; this.rideT = 0; this.p.mount = { p: b.clone(), d: a.dir.clone(), v: a.speed }; this.audio.hold(); this.hint('letgo', '<b>Shift</b> of <b>Spatie</b> loslaten', 6); }
   /** Eerstvolgende punt op de route naar het doel. */
   way() { const g = this.goal(); if (!g) return null; const P = this.p.pos, path = this.pathTo(g); return path[0] ?? null; }
   private pathTo(g: { node: string; pos: THREE.Vector3 }) { const P = this.p.pos, a = nearest(P, (n) => this.w.visible(P, n, 0.4)), path = route(a, g.node).map((k) => NODES[k].clone()); path.push(g.pos.clone()); while (path.length > 1 && this.w.visible(P, path[1], 0.5)) path.shift(); return path; }
