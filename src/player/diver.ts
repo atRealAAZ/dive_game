@@ -99,6 +99,20 @@ export class Diver {
   }
   bone(n: string) { return this.bones[n]; }
 
+  private rp = v3(); private rk = 0; private fk = 0; private ck = 0; private both = false; private has = false;
+  /** Wat de armen en benen naast het zwemmen doen: reiken naar een punt, masker rechtzetten, afzetten tegen rots, vasthouden. */
+  pose(dt: number, reach: THREE.Vector3 | null, k: number, fix: number, crouch: number, both: boolean) {
+    if (reach) { if (!this.has || this.rk < 0.05) this.rp.copy(reach); else this.rp.lerp(reach, damp(6, dt)); this.has = true; } this.both = both;
+    this.rk += ((reach ? k : 0) - this.rk) * damp(3, dt); this.fk += (fix - this.fk) * damp(6, dt); this.ck += (crouch - this.ck) * damp(crouch ? 26 : 9, dt);
+  }
+  private aimArm(n: 'L' | 'R', target: THREE.Vector3, k: number, bend: number) {
+    const s = n === 'L' ? 1 : -1, arm = this.bones['arm' + n], fore = this.bones['fore' + n], ch = this.bones.chest;
+    const rest = v3(s * 0.14, -0.05, -0.26).normalize(), d = ch.worldToLocal(target.clone()).sub(arm.position).normalize(); d.x = s > 0 ? Math.max(d.x, -0.35) : Math.min(d.x, 0.35); d.normalize();
+    // via opzij draaien, zodat de arm niet door het lijf gaat
+    const side = v3(s, -0.25, 0).normalize(), a = new THREE.Quaternion().setFromUnitVectors(rest, side), b = new THREE.Quaternion().setFromUnitVectors(side, d), q = b.multiply(a);
+    arm.quaternion.slerp(q, k); fore.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), -s * bend), k);
+  }
+
   /** speed: m/s, turn/pitch: draaisnelheid, dash: 0..1 */
   animate(dt: number, speed: number, thrust: number, turn: number, pitch: number, dash: number, strain: number) {
     this.t += dt; const t = this.t, b = this.bones;
@@ -130,6 +144,10 @@ export class Diver {
       b['arm' + n].rotation.set(H * (0.35 + sc * 0.22) - strainPose, s * (H * (0.95 + sc2 * 0.18) + 0.06 - D * 0.12 + this.bendY * s * 0.5 + strainPose * 1.2), 0);
       b['fore' + n].rotation.set(H * (-0.2 + sc2 * 0.2), s * (-H * (0.35 + sc * 0.25) - 0.05 - strainPose * 2.2), 0);
     }
+    // reiken, masker, afzetten
+    if (this.ck > 0.01) for (const n of ['L', 'R']) { b['thigh' + n].rotation.x = lerp(b['thigh' + n].rotation.x, 1.5, this.ck); b['shin' + n].rotation.x = lerp(b['shin' + n].rotation.x, -2.0, this.ck); }
+    if (this.rk > 0.01) { this.root.updateMatrixWorld(true); this.aimArm('R', this.rp, this.rk, 0.25); if (this.both) this.aimArm('L', this.rp, this.rk, 0.25); }
+    if (this.fk > 0.01) { this.root.updateMatrixWorld(true); this.aimArm('R', b.head.localToWorld(v3(-0.42, 0.02, 0.42)), this.fk, 2.1); }
     this.bands.forEach((m, i) => {
       const on = this.tier > i ? 1 : 0; this.bandGlow[i] += (on - this.bandGlow[i]) * damp(0.8, dt);
       m.visible = this.bandGlow[i] > 0.01;
@@ -144,6 +162,8 @@ export class Ribbon {
   mesh: THREE.Mesh; private n = 34; len = 16;
   private p: THREE.Vector3[]; private q: THREE.Vector3[]; private geo: THREE.BufferGeometry;
   glow = 0; mat;
+  /** Trekt aan het lint: de richting waarin het wil wijzen, en hoe hard (0..1). */
+  pull = v3(); pullK = 0; private pk = 0;
   constructor() {
     this.p = Array.from({ length: this.n }, (_, i) => v3(0, 0, -i * 0.1)); this.q = this.p.map((v) => v.clone());
     this.geo = new THREE.BufferGeometry();
@@ -157,6 +177,7 @@ export class Ribbon {
   private _d = v3(); private _s = v3(); private _c = v3();
   update(dt: number, a: THREE.Vector3, back: THREE.Vector3, t: number, cam: THREE.Vector3) {
     const seg = 0.115, vis = this.len;
+    this.pk += (this.pullK - this.pk) * damp(1.4, dt); const pk = this.pk;
     const steps = Math.min(3, Math.max(1, Math.round(dt * 60)));
     for (let s = 0; s < steps; s++) {
       const h = dt / steps;
@@ -164,10 +185,11 @@ export class Ribbon {
         const p = this.p[i], q = this.q[i]; this._d.copy(p).sub(q); q.copy(p);
         const k = Math.exp(-h * 2.6);
         p.addScaledVector(this._d, k);
+        if (pk > 0.01) p.addScaledVector(this.pull, pk * 0.034);
         // langzame, rimpelende stroming
         p.x += Math.sin(t * 1.3 + i * 0.42) * 0.0016 * i * 0.12; p.y += (Math.cos(t * 1.05 + i * 0.37) * 0.0018 + 0.0004) * i * 0.12; p.z += Math.sin(t * 0.9 + i * 0.5 + 2) * 0.0014 * i * 0.12;
       }
-      this.p[0].copy(a); this.p[1].copy(a).addScaledVector(back, seg);
+      this.p[0].copy(a); this.p[1].copy(a).addScaledVector(back, seg * (1 - pk)).addScaledVector(this.pull, seg * pk);
       for (let it = 0; it < 3; it++) for (let i = 2; i < this.n; i++) {
         this._d.copy(this.p[i]).sub(this.p[i - 1]); const l = this._d.length() || 1e-4;
         if (l > seg) this.p[i].addScaledVector(this._d, (seg - l) / l);
@@ -186,7 +208,7 @@ export class Ribbon {
       this._s.cross(this._d); N.setXYZ(i * 2, this._s.x, this._s.y, this._s.z); N.setXYZ(i * 2 + 1, this._s.x, this._s.y, this._s.z);
       const e = i / this.n, r = mixRGB(c0, c1, e * this.glow + 0.1);
       C.setXYZ(i * 2, r[0], r[1], r[2]); C.setXYZ(i * 2 + 1, r[0] * 0.8, r[1] * 0.8, r[2] * 0.8);
-      const g = 0.10 + this.glow * (0.18 + 0.3 * e); G.setX(i * 2, g); G.setX(i * 2 + 1, g);
+      const g = 0.10 + this.glow * (0.18 + 0.3 * e) + pk * (0.5 + 0.5 * Math.sin(t * 4 - i * 0.55)) * 0.9; G.setX(i * 2, g); G.setX(i * 2 + 1, g);
     }
     P.needsUpdate = N.needsUpdate = C.needsUpdate = G.needsUpdate = true;
   }

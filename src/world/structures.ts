@@ -61,7 +61,7 @@ function ringLine(m: Mesher, c: THREE.Vector3, r: number, w: number, col: number
 
 export class Shrine {
   pos: THREE.Vector3; awake = 0; target = 0; count = 0; id: string; need: number; color: THREE.Color; mural: Mural; standing: THREE.Vector3;
-  group = new THREE.Group(); private orbs: THREE.Mesh[] = []; private glyphs: UMat; private beam: THREE.Mesh; private eye: THREE.Mesh; private core: THREE.Mesh; private orbK: number[];
+  group = new THREE.Group(); private orbs: THREE.Mesh[] = []; private glyphs: UMat; private beam: THREE.Mesh; private eye: THREE.Mesh; private core: THREE.Mesh; private orbK: number[]; private shafts: THREE.Mesh[] = [];
   constructor(w: Terrain, public i: number) {
     const s = SHRINES[i]; this.id = s.id; this.need = s.need; this.color = new THREE.Color(s.color);
     const y = w.ground(s.x, s.y, s.z), c = this.pos = v3(s.x, y, s.z); this.standing = v3(s.x, y + 3.2, s.z + 9);
@@ -83,6 +83,7 @@ export class Shrine {
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.03 * (k - 1), -a + Math.PI / 2, 0.05 * Math.sin(k * 7)));
       b.box(p.clone().add(v3(0, 1.0, 0)), [1.3, 3.0, 1.0], q); b.box(p.clone().add(v3(0, 2.65, 0)), [1.65, 0.45, 1.3], q);
       const orb = new THREE.Mesh(new Mesher().ball(0, 0, 0, 0.42, { paint: s.color, glow: 1 }, 18, 12).build(), mat({ glow: 0 })); orb.position.copy(p).add(v3(0, 3.35, 0)); this.orbs.push(orb); this.group.add(orb);
+      const sh = i === 2 ? 26 : 60, sf = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.24, sh, 10, 1, true).translate(0, sh / 2, 0), beamMat(this.color)); sf.position.copy(orb.position); sf.renderOrder = 6; sf.visible = false; this.shafts.push(sf); this.group.add(sf);
       ringLine(gl, p.clone().add(v3(0, 2.9, 0)), 0.55, 0.05, s.color, 0, TAU, 20);
     }
     this.orbK = this.orbs.map(() => 0);
@@ -104,7 +105,7 @@ export class Shrine {
   update(dt: number, t: number, near: number) {
     this.awake += (this.target - this.awake) * damp(0.9, dt);
     this.group.visible = near < 230;
-    this.orbs.forEach((o, k) => { const on = k < this.count ? 1 : 0; this.orbK[k] += (on - this.orbK[k]) * damp(1.6, dt); (o.material as UMat).uniforms.uGlowMul.value = 0.05 + this.orbK[k] * (0.8 + 0.2 * Math.sin(t * 1.6 + k)); o.position.y += Math.sin(t * 1.2 + k) * 0.0016 * this.orbK[k]; });
+    this.orbs.forEach((o, k) => { const on = k < this.count ? 1 : 0; this.orbK[k] += (on - this.orbK[k]) * damp(1.6, dt); (o.material as UMat).uniforms.uGlowMul.value = 0.05 + this.orbK[k] * (0.8 + 0.2 * Math.sin(t * 1.6 + k)); o.position.y += Math.sin(t * 1.2 + k) * 0.0016 * this.orbK[k]; const f = this.shafts[k]; f.visible = this.orbK[k] > 0.02; (f.material as UMat).uniforms.uK.value = this.orbK[k] * (0.55 + 0.15 * Math.sin(t * 1.1 + k * 2)) * (1 - this.awake * 0.7); });
     this.glyphs.uniforms.uGlowMul.value = 0.10 + 0.12 * (this.count / this.need) * (0.7 + 0.3 * Math.sin(t)) + this.awake * 0.55;
     (this.core.material as UMat).uniforms.uGlowMul.value = 0.08 + 0.14 * (this.count / this.need) + this.awake * 1.0; this.core.scale.setScalar(1 + 0.1 * Math.sin(t * 1.1) + this.awake * 0.25);
     (this.eye.material as UMat).uniforms.uK.value = this.awake * (0.8 + 0.15 * Math.sin(t * 1.3)) + 0.05; 

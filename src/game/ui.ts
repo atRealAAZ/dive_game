@@ -22,7 +22,7 @@ button:hover{background:rgba(234,246,247,.16)}button:focus-visible{outline:2px s
 .keys{display:grid;grid-template-columns:1fr 1fr;gap:5px 26px;padding:10px 26px;font-size:14px;color:var(--dim)}.keys b{color:var(--ink);font-weight:500}
 #log .l{position:absolute;left:0;top:0;bottom:0;width:min(56vw,860px);padding:4.5vh 2vw 4vh 4vw;overflow:auto;scrollbar-width:none;background:linear-gradient(90deg,rgba(2,16,28,.62),rgba(2,16,28,.5) 45%,rgba(2,16,28,.22) 78%,transparent)}
 #log h2{font-family:Optima,Candara,"Avenir Next",sans-serif;font-weight:400;font-size:34px;margin:0 0 2.2vh}#log h3{font-weight:500;font-size:15px;margin:1.7vh 0 7px;color:var(--dim);display:flex;justify-content:space-between;max-width:760px}
-.g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;max-width:760px}
+.g{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;max-width:760px}
 .card{padding:0;border-radius:12px;aspect-ratio:1.28;background:rgba(234,246,247,.07);position:relative;overflow:hidden}.card:hover{background:rgba(234,246,247,.14)}.card.sel{background:rgba(234,246,247,.2);box-shadow:inset 0 0 0 1.5px var(--ink)}
 .card img{width:100%;height:100%;object-fit:contain;display:block;padding:4px}.card.no img{filter:brightness(0);opacity:.42}
 #log .d{position:absolute;right:5vw;bottom:9vh;width:min(32vw,460px);text-align:center;text-shadow:0 1px 14px rgba(0,16,28,.8)}#log .d h4{font-family:Optima,Candara,"Avenir Next",sans-serif;font-weight:400;font-size:clamp(26px,2.9vw,42px);margin:0 0 6px}#log .d span{color:var(--warm);font-size:15px}#log .d p{font-size:17px;line-height:1.5;margin:12px 0 0;text-wrap:balance}
@@ -31,6 +31,7 @@ button:hover{background:rgba(234,246,247,.16)}button:focus-visible{outline:2px s
 #depth{position:absolute;left:50%;bottom:3.6vh;transform:translateX(-50%);font-size:17px;letter-spacing:.06em;font-variant-numeric:tabular-nums;opacity:0;transition:opacity 1.6s;text-shadow:0 0 14px rgba(0,16,28,.9)}
 #hint{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);font-size:19px;opacity:0;transition:opacity 1.1s;text-align:center;text-shadow:0 0 18px rgba(0,16,28,.95),0 0 4px rgba(0,16,28,.6);width:90vw}#hint b{font-weight:600;color:var(--warm)}
 #end{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;padding-top:15vh;text-align:center;background:linear-gradient(180deg,rgba(38,18,52,.62),rgba(38,18,52,.35) 45%,transparent 62%)}#end p{font-size:18px;color:var(--ink);margin:18px 0 4px;text-shadow:0 1px 16px rgba(20,10,30,.6)}#end .m{position:absolute;bottom:8vh;display:flex;gap:12px}
+#pips{position:absolute;left:50%;bottom:8.4vh;transform:translateX(-50%);display:flex;gap:13px;opacity:0;transition:opacity 1.1s}#pips i{width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(234,246,247,.75),0 0 10px rgba(0,16,28,.7);transition:background .7s,box-shadow .7s,transform .7s}#pips i.on{background:var(--c);box-shadow:0 0 16px var(--c)}#pips i.new{transform:scale(1.45)}
 #dbg{position:absolute;left:14px;bottom:12px;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre;background:rgba(0,12,20,.55);padding:8px 11px;border-radius:8px;display:none}
 @media (max-width:900px){#log .l{width:60vw}.g{grid-template-columns:repeat(4,1fr)}}
 @media (max-height:620px){#title{padding-top:9vh}#title p{font-size:13px}}
@@ -44,7 +45,7 @@ export class UI {
   constructor(root: HTMLElement, private set: Settings) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     root.innerHTML = `
-<div id="depth" aria-hidden="true"></div><div id="hint" role="status"></div>
+<div id="depth" aria-hidden="true"></div><div id="hint" role="status"></div><div id="pips" role="img"></div>
 <div id="title" class="scr on"><h1>DIEPTE</h1><div><div id="load"><i></i></div><div class="m" hidden><button class="go" id="bplay">Duiken</button><button id="bnew">Nieuwe duik</button><button id="blog0">Logboek</button></div></div>
 <p><b>W A S D</b> of muisknop ingedrukt: zwemmen. <b>Muis of trackpad</b>: kijken. <b>Spatie</b> en <b>C</b>: stijgen en dalen. Een koptelefoon maakt de oceaan groter.</p></div>
 <div id="pause" class="scr"><div class="box"><h2>Even stil</h2><button class="go" id="bres">Verder duiken</button><button id="blog1">Logboek</button>
@@ -63,11 +64,15 @@ export class UI {
   load(k: number) { (this.el.load.firstElementChild as HTMLElement).style.width = k * 100 + '%'; }
   loaded(s: SaveData) { this.el.load.style.display = 'none'; const m = this.el.title.querySelector<HTMLElement>('.m')!; m.hidden = false; this.menu(s); }
   menu(s: SaveData) { const has = s.time > 5; this.el.bplay.textContent = has ? 'Verder duiken' : 'Duiken'; this.el.bnew.hidden = !has; this.el.bnew.style.display = has ? '' : 'none'; this.el.blog0.style.display = s.species.length ? '' : 'none'; }
-  show(id: string | null) { for (const k of ['title', 'pause', 'log', 'end']) this.el[k].classList.toggle('on', k === id); if (id) { this.el.depth.style.opacity = '0'; this.el.hint.style.opacity = '0'; } }
+  show(id: string | null) { for (const k of ['title', 'pause', 'log', 'end']) this.el[k].classList.toggle('on', k === id); if (id) { this.el.depth.style.opacity = '0'; this.el.hint.style.opacity = '0'; this.el.pips.style.opacity = '0'; } }
   hint(t: string, s = 6) { if (this.hintQ.some((h) => h.t === t)) return; this.hintQ.push({ t, s }); }
   clearHints() { this.hintQ = []; this.hintT = 0; this.el.hint.style.opacity = '0'; }
+  /** Rij lichtjes: hoeveel soorten er nog nodig zijn voor het heiligdom. */
+  private pipT = 0;
+  pips(n: number, need: number, color: string, fresh = false, s = 5) { const e = this.el.pips; e.style.setProperty('--c', color); e.setAttribute('aria-label', `${n} van ${need} soorten`); e.innerHTML = Array.from({ length: need }, (_, i) => `<i class="${i < n ? 'on' : ''}${fresh && i === n - 1 ? ' new' : ''}"></i>`).join(''); e.style.opacity = '1'; this.pipT = s; }
   private dT = 0; private dLast = 0;
   update(dt: number, depth: number) {
+    if (this.pipT > 0 && (this.pipT -= dt) <= 0) this.el.pips.style.opacity = '0';
     if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 1.2) this.el.hint.style.opacity = '0'; } else if (this.hintQ.length) { const h = this.hintQ.shift()!; this.el.hint.innerHTML = h.t; this.el.hint.style.opacity = '1'; this.hintT = h.s + 1.2; }
     const r = depth < 200 ? Math.round(depth) : depth < 1000 ? Math.round(depth / 5) * 5 : Math.round(depth / 20) * 20; if (Math.abs(depth - this.dLast) > Math.max(3, depth * 0.012)) { this.dLast = depth; this.dT = 3.2; } this.dT -= dt; this.el.depth.textContent = r.toLocaleString('nl-NL') + ' m'; this.el.depth.style.opacity = this.dT > 0 ? '0.85' : '0';
   }
@@ -76,7 +81,7 @@ export class UI {
     const has = (id: string) => s.species.includes(id); if (!this.sel) this.sel = s.species[s.species.length - 1] ?? 'clownvis'; const g = this.el.lg; g.innerHTML = '';
     for (let z = 0; z < 4; z++) { const l = [...SPECIES, ...GIANTS].filter((q) => q.zone === z), h = document.createElement('h3'); h.innerHTML = `<span>${ZN[z]}</span><span>${l.filter((q) => has(q.id)).length} van ${l.length}</span>`; const d = document.createElement('div'); d.className = 'g'; for (const q of l) { const b = document.createElement('button'); b.className = 'card' + (has(q.id) ? '' : ' no') + (this.sel === q.id ? ' sel' : ''); b.setAttribute('aria-label', has(q.id) ? q.name : 'Nog niet ontdekt'); const im = new Image(); im.alt = ''; im.src = this.thumbs[q.id] ?? ''; b.append(im); b.onclick = (e) => { e.stopPropagation(); this.sel = q.id; this.log(s, pick); pick(q.id); }; d.append(b); } g.append(h, d); }
     const cols = ['#5fd08a', '#5fa8ff', '#ffe06a', '#ff8fc0']; this.el.lr.innerHTML = ['d1', 'd2', 'd3', 'd4'].map((d, i) => `<i style="${s.relics.includes(d) ? `background:${cols[i]};box-shadow:0 0 14px ${cols[i]}` : ''}"></i>`).join('') + `<span>${s.relics.length} van 4 verloren lampen</span>`;
-    const q = ALL.find((x) => x.id === this.sel)!, d = this.el.log.querySelector('.d')!, k = has(q.id); d.querySelector('h4')!.textContent = k ? q.name : 'Nog niet ontdekt'; d.querySelector('span')!.textContent = k ? q.depth : ''; d.querySelector('p')!.textContent = k ? q.fact : '';
+    const q = ALL.find((x) => x.id === this.sel)!, d = this.el.log.querySelector('.d')!, k = has(q.id); d.querySelector('h4')!.textContent = k ? q.name : 'Nog niet ontdekt'; d.querySelector('span')!.textContent = k ? q.depth : ''; d.querySelector('p')!.textContent = k ? q.fact : ('clue' in q ? (q as { clue: string }).clue : '');
   }
   step(dir: number, s: SaveData, pick: (id: string) => void) { const l = [0, 1, 2, 3].flatMap((z) => ALL.filter((q) => q.zone === z)); const i = l.findIndex((q) => q.id === this.sel); this.sel = l[(i + dir + l.length) % l.length].id; this.log(s, pick); pick(this.sel); }
 }
