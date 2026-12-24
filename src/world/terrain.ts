@@ -217,8 +217,8 @@ const AO: [number, number][] = [[1.6, 0.3], [4, 0.32], [9, 0.34]];
 const c3 = (h: number) => { const c = new THREE.Color(h); return [c.r, c.g, c.b] as const; };
 const SAND = c3(0xe6c893), SAND2 = c3(0xc9a477), REEF = [c3(0xb06a70), c3(0x8c5a8e), c3(0x4f8482), c3(0xbd8454)];
 const SLATE = c3(0x5b7690), SLATE2 = c3(0x38506e), SILT = c3(0x93a9b8);
-const CAVE = c3(0x2f3a55), CAVE2 = c3(0x23403f), CSILT = c3(0x4b5a6c), VENT = c3(0x5a3c34);
-const AB = c3(0x352c5c), AB2 = c3(0x4b2f63), ASILT = c3(0x6d6796);
+const CAVE = c3(0x56688c), CAVE2 = c3(0x44706c), CSILT = c3(0x8295a8), VENT = c3(0x8a5a48);
+const AB = c3(0x5d529a), AB2 = c3(0x7c5298), ASILT = c3(0x9c96c8);
 type RGB = readonly [number, number, number];
 const mixc = (o: number[], c: RGB, t: number) => { o[0] += (c[0] - o[0]) * t; o[1] += (c[1] - o[1]) * t; o[2] += (c[2] - o[2]) * t; };
 function ground(o: [number, number, number, number], x: number, y: number, z: number, _nx: number, ny: number, _nz: number) {

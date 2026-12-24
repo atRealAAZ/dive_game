@@ -81,7 +81,7 @@ export class Mesher {
   fin(a: number[], b: number[], c: number[], d: number[], o: Part, nu = 6, nv = 5, curve = 0, notch = 0) {
     return this.grid(nu, nv, (u, v, p) => {
       const r = [0, 1, 2].map((i) => lerp(a[i], b[i], u)), t = [0, 1, 2].map((i) => lerp(c[i], d[i], u));
-      const n = notch * Math.sin(u * Math.PI), e = Math.sin(v * Math.PI * 0.5) * curve, k = v * (1 - n);
+      const n = notch * Math.sin(u * Math.PI), e = Math.sin(v * Math.PI * 0.5) * curve, rd = notch ? 0 : 0.26 * Math.pow(Math.abs(2 * u - 1), 3) * v, k = v * (1 - n - rd);
       p.set(lerp(r[0], t[0], k), lerp(r[1], t[1], k), lerp(r[2], t[2], k) - e * Math.sin(u * Math.PI));
     }, o);
   }

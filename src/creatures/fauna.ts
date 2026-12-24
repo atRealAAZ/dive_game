@@ -1,0 +1,130 @@
+import * as THREE from 'three';
+import { MODELS, type Model } from './models';
+import { SPECIES, type Species } from './species';
+import { mat, type UMat } from '../render/materials';
+import { clamp, damp, lerp, lookQuat, rng, smooth, TAU, v3 } from '../core/math';
+import type { Terrain, Hit } from '../world/terrain';
+import type { Flora } from '../world/flora';
+
+export interface Senses { pos: THREE.Vector3; vel: THREE.Vector3; noise: number; cam: THREE.Vector3; lamp: number; scare: THREE.Vector3 | null; scareR: number }
+const cache = new Map<string, Model>();
+export const model = (id: string) => { let m = cache.get(id); if (!m) cache.set(id, (m = MODELS[id]())); return m; };
+
+const T1 = v3(), T2 = v3(), T3 = v3(), Q1 = new THREE.Quaternion(), M1 = new THREE.Matrix4(), S1 = v3(), HIT: Hit = { d: 0, n: v3() };
+
+/** Eén dier (of de leider van een school). */
+export class Animal {
+  pos = v3(); dir = v3(0, 0, 1); quat = new THREE.Quaternion(); home = v3(); goal = v3(); speed = 0; alarm = 0; phase = 0; hi = 0; out = 1;
+  group = new THREE.Group(); mats: UMat[] = []; seed: number; timer = 0; near = 999; roll = 0; base = v3(); follow = 0; r: number;
+  // school
+  inst?: THREE.InstancedMesh; mem?: { p: THREE.Vector3; v: THREE.Vector3; o: THREE.Vector3; q: THREE.Quaternion; s: number }[]; geoPhase?: THREE.InstancedBufferAttribute;
+  constructor(public s: Species, h: THREE.Vector3, r: number, public w: Terrain, private rnd: () => number, n = 1) {
+    this.home.copy(h); this.r = r; this.seed = rnd() * 100; this.pos.copy(h); const m = model(s.id);
+    if (s.beh === 'school') {
+      const g = new THREE.BufferGeometry(); for (const k in m.geo.attributes) g.setAttribute(k, m.geo.attributes[k]); g.setIndex(m.geo.index);
+      const c = new Float32Array(n * 3).fill(1), ph = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const b = 0.85 + rnd() * 0.25; c.fill(b, i * 3, i * 3 + 3); ph[i * 2] = rnd() * TAU; ph[i * 2 + 1] = 0.85 + rnd() * 0.4; }
+      g.setAttribute('aICol', new THREE.InstancedBufferAttribute(c, 3)); g.setAttribute('aIPh', new THREE.InstancedBufferAttribute(ph, 2));
+      const mt = mat({ ...m.o, inst: true }); this.mats.push(mt); this.inst = new THREE.InstancedMesh(g, mt, n); this.inst.frustumCulled = false; this.group.add(this.inst);
+      const sp = Math.cbrt(n) * 0.62; this.mem = Array.from({ length: n }, () => { const o = v3((rnd() - 0.5) * 2, (rnd() - 0.5) * 1.1, (rnd() - 0.5) * 2.8).multiplyScalar(sp); return { p: h.clone().add(o), v: v3(0, 0, 1), o, q: new THREE.Quaternion(), s: s.scale * (0.8 + rnd() * 0.4) }; });
+    } else {
+      for (const [g, o] of [[m.geo, m.o], [m.jelly, m.jo]] as const) if (g && o) { const mt = mat(o); this.mats.push(mt); const x = new THREE.Mesh(g, mt); x.frustumCulled = false; if (o.jelly) x.renderOrder = 3; this.group.add(x); }
+      this.group.scale.setScalar(s.scale * (0.92 + rnd() * 0.16));
+    }
+    this.pick(); this.dir.set(rnd() - 0.5, 0, rnd() - 0.5).normalize(); lookQuat(this.dir, this.quat);
+  }
+  /** Punt waar de speler naar moet kijken. */
+  focus(p: THREE.Vector3, out: THREE.Vector3) {
+    if (!this.mem) return out.copy(this.pos);
+    let b = 1e9; for (const m of this.mem) { const d = m.p.distanceToSquared(p); if (d < b) { b = d; out.copy(m.p); } } return out;
+  }
+  pick() {
+    for (let i = 0; i < 14; i++) {
+      const a = this.rnd() * TAU, d = Math.sqrt(this.rnd()) * this.r; this.goal.set(this.home.x + Math.cos(a) * d, this.home.y + (this.rnd() - 0.5) * Math.min(this.r * 0.55, 18), this.home.z + Math.sin(a) * d);
+      if (this.goal.y < -3 && this.w.dist(this.goal) > 2.6) return;
+    }
+    this.goal.copy(this.home);
+  }
+  steer(to: THREE.Vector3, sp: number, turn: number, dt: number, margin = 2.4) {
+    const d = T1.copy(to).sub(this.pos); const L = d.length() || 1; d.multiplyScalar(1 / L);
+    const ahead = T2.copy(this.pos).addScaledVector(this.dir, 1.2 + margin * 0.8); this.w.query(ahead, HIT);
+    if (HIT.d < margin) d.addScaledVector(HIT.n, ((margin - HIT.d) / margin) * 2.2);
+    d.y = clamp(d.y, -0.75, 0.75); d.normalize();
+    if (d.dot(this.dir) < -0.95) d.x += 0.3;
+    const ox = this.dir.x, oz = this.dir.z; this.dir.lerp(d, damp(turn, dt)).normalize();
+    const tr = (ox * this.dir.z - oz * this.dir.x) / Math.max(dt, 1e-3); this.roll += (clamp(tr * 0.5, -0.7, 0.7) - this.roll) * damp(2.5, dt);
+    this.speed += (sp - this.speed) * damp(2.2, dt); this.pos.addScaledVector(this.dir, this.speed * dt);
+    this.w.query(this.pos, HIT); if (HIT.d < 0.7) this.pos.addScaledVector(HIT.n, 0.7 - HIT.d); if (this.pos.y > -1.6) this.pos.y = -1.6;
+    lookQuat(this.dir, Q1).multiply(new THREE.Quaternion().setFromAxisAngle(T3.set(0, 0, 1), this.roll)); this.quat.slerp(Q1, damp(5, dt));
+    return L;
+  }
+  update(dt: number, t: number, e: Senses, calm: boolean) {
+    const s = this.s, b = s.beh, P = this.pos; const d = this.near = P.distanceTo(e.pos);
+    if (d > 175) { this.group.visible = false; return; } this.group.visible = d < 150;
+    // onrust: schuwe soorten horen haastige duikers van verder
+    const hear = 4 + s.shy * 9; if (s.shy > 0 && d < hear && !calm) this.alarm = Math.min(1, this.alarm + dt * smooth(1 - s.shy * 0.75, 1.15, e.noise + (1 - d / hear) * 0.25) * 3.2);
+    const sc = e.scare ? P.distanceTo(e.scare) : 999; if (e.scare && sc < e.scareR && s.shy > 0) this.alarm = Math.min(1, this.alarm + dt * 3);
+    this.alarm = Math.max(0, this.alarm - dt * 0.2); const A = this.alarm, flee = A > 0.45, threat = e.scare && sc < d ? e.scare : e.pos; let ps = 1;
+    if (b === 'school' || b === 'glide') {
+      if (flee && s.shy > 0.1) { T3.copy(P).sub(threat).setY((P.y - threat.y) * 0.4).normalize().multiplyScalar(14).add(P); T3.lerp(this.home, 0.12); this.steer(T3, s.speed * (1.6 + A * 1.6), 3.2, dt); }
+      else { if (P.distanceTo(this.goal) < 5 || (this.timer -= dt) < 0) { this.pick(); this.timer = 24; } this.steer(this.goal, s.speed * (0.85 + 0.2 * Math.sin(t * 0.4 + this.seed)), s.id === 'manta' || s.id === 'staatskwal' ? 0.45 : b === 'glide' ? 0.7 : 1.3, dt, s.id === 'manta' || s.id === 'lantaarndrager' || s.id === 'staatskwal' ? 6 : 3); }
+      ps = 0.5 + this.speed / Math.max(s.speed, 0.1) * 0.7;
+    } else if (b === 'anemone') {
+      const k = 1 - A; this.out += ((flee ? 0 : 1) - this.out) * damp(flee ? 6 : 0.9, dt); const a = t * (0.35 + (this.seed % 1) * 0.3) + this.seed, q = this.r * (0.35 + 0.35 * Math.sin(t * 0.6 + this.seed * 3)) * this.out;
+      T3.set(this.home.x + Math.cos(a) * q, this.home.y + 0.25 + this.out * (0.75 + 0.4 * Math.sin(t * 0.8 + this.seed)), this.home.z + Math.sin(a * 1.1) * q); T1.copy(T3).sub(P); const l = T1.length(); if (l > 0.02) { P.addScaledVector(T1, damp(flee ? 7 : 1.8, dt)); if (l > 0.05) { this.dir.lerp(T1.normalize().setY(T1.y * 0.3), damp(4, dt)).normalize(); lookQuat(this.dir, Q1); this.quat.slerp(Q1, damp(6, dt)); } } ps = 1.4 + k * 0.3;
+    } else if (b === 'burrow') {
+      this.out += ((flee ? 0 : smooth(14, 8, d)) - this.out) * damp(flee ? 7 : 0.7, dt); T1.copy(this.goal).sub(this.home).normalize(); P.copy(this.home).addScaledVector(T1, lerp(-2.6, 0.9, this.out)); T3.copy(e.pos).sub(P).normalize(); T1.lerp(T3, 0.35 * this.out).normalize(); lookQuat(T1, Q1); this.quat.slerp(Q1, damp(2, dt)); ps = 0.55;
+    } else if (b === 'still') {
+      P.copy(this.base); P.x += Math.sin(t * 0.55 + this.seed) * 0.22; P.y += Math.sin(t * 0.8 + this.seed * 2) * 0.12; P.z += Math.cos(t * 0.45 + this.seed) * 0.2; T1.copy(e.pos).sub(P).setY(0).normalize(); T3.set(T1.z, 0, -T1.x).lerp(T1, 0.35).normalize(); lookQuat(T3, Q1); this.quat.slerp(Q1, damp(0.7, dt)); ps = 5;
+    } else if (b === 'crawl') {
+      if (P.distanceTo(this.goal) < 1.2 || (this.timer -= dt) < 0) { this.pick(); this.goal.y = P.y; this.timer = 9 + this.rnd() * 8; } T1.copy(this.goal).sub(P).setY(0).normalize(); this.dir.lerp(T1, damp(0.9, dt)).normalize(); const go = Math.sin(t * 0.7 + this.seed) > -0.2 ? 1 : 0; P.addScaledVector(this.dir, s.speed * go * dt);
+      const y = this.w.ground(P.x, P.y + 1.4, P.z) + 0.12; P.y += (y - P.y) * damp(6, dt); this.w.query(P, HIT); lookQuat(T3.copy(this.dir).addScaledVector(HIT.n, -this.dir.dot(HIT.n)).normalize(), Q1, HIT.n.y > 0.4 ? HIT.n : v3(0, 1, 0)); this.quat.slerp(Q1, damp(4, dt)); ps = go * 5;
+    } else if (b === 'vertical') {
+      if (P.distanceTo(this.goal) < 2.5 || (this.timer -= dt) < 0) { this.pick(); this.timer = 26; } T1.copy(this.goal).sub(P); P.addScaledVector(T1.normalize(), dt * (flee ? 4 : s.speed)); this.w.query(P, HIT); if (HIT.d < 4) P.addScaledVector(HIT.n, (4 - HIT.d) * dt * 2); T3.set(Math.sin(t * 0.13 + this.seed) * 0.35, flee ? 0.5 : 1, Math.cos(t * 0.11) * 0.35).normalize(); lookQuat(T3, Q1, T1.set(Math.sin(t * 0.07), 0, Math.cos(t * 0.07))); this.quat.slerp(Q1, damp(0.8, dt)); ps = flee ? 1.6 : 0.55;
+    } else {
+      // drift, curious, lurk
+      const cur = b === 'curious' && !flee; this.follow += ((cur && d < 26 ? 1 : 0) - this.follow) * damp(0.5, dt);
+      if (cur && this.follow > 0.3) { const a = t * 0.28 + this.seed, R = s.id === 'echovis' ? 3.6 : 4.4; T3.set(e.pos.x + Math.cos(a) * R, e.pos.y + 0.5 + Math.sin(a * 1.7) * 0.9, e.pos.z + Math.sin(a) * R); if (T3.distanceTo(this.home) > this.r * 3.2) T3.copy(this.home); const l = this.steer(T3, Math.min(s.speed * 1.5, T3.distanceTo(P) * 0.9), 2.2, dt, 1.8); if (l < 2.4) { T1.copy(e.pos).sub(P).normalize(); if (s.id === 'echovis' && e.vel.lengthSq() > 1) T1.copy(e.vel).normalize(); lookQuat(T1, Q1); this.quat.slerp(Q1, damp(2.4, dt)); } ps = 0.7 + this.speed / s.speed * 0.6; }
+      else if (flee && s.shy > 0) { T3.copy(P).sub(threat).normalize().multiplyScalar(9).add(P); T3.lerp(this.home, 0.25); this.steer(T3, Math.max(s.speed, 1) * (1.4 + A * 2), 3, dt); if (s.id === 'nautilus') this.quat.slerp(lookQuat(T1.copy(threat).sub(P).normalize(), Q1), 0.2); ps = 1.7; }
+      else {
+        if (P.distanceTo(this.goal) < 2.2 || (this.timer -= dt) < 0) { this.pick(); this.timer = 18 + this.rnd() * 14; } T1.copy(this.goal).sub(P).normalize(); const pulse = b === 'drift' ? 0.6 + 0.6 * Math.max(0, Math.sin(t * 1.3 + this.seed)) : 0.4 + 0.3 * Math.sin(t * 0.3 + this.seed); this.dir.lerp(T1, damp(0.5, dt)).normalize(); this.w.query(T2.copy(P).addScaledVector(this.dir, 2), HIT); if (HIT.d < 2.2) this.dir.addScaledVector(HIT.n, dt * 2.5).normalize(); P.addScaledVector(this.dir, s.speed * pulse * dt); this.w.query(P, HIT); if (HIT.d < 1.1) P.addScaledVector(HIT.n, (1.1 - HIT.d) * Math.min(1, dt * 4));
+        if (s.id === 'kroonwever') { this.quat.slerp(Q1.setFromEuler(new THREE.Euler(Math.sin(t * 0.2 + this.seed) * 0.16, t * 0.12 + this.seed, Math.cos(t * 0.17) * 0.16)), damp(1, dt)); }
+        else { T3.copy(this.dir).setY(this.dir.y * (s.id === 'dumbo' ? 0.15 : 0.6)); if (s.id === 'nautilus') T3.negate(); if (b === 'lurk' && d < 18) { T3.copy(e.pos).sub(P); T3.y *= 0.5; } lookQuat(T3.normalize(), Q1); this.quat.slerp(Q1, damp(b === 'lurk' ? 0.9 : 0.7, dt)); } ps = b === 'lurk' ? 0.8 : 1;
+      }
+    }
+    const rate: Record<string, number> = { manta: 1.5, zeeschildpad: 1.9, maanvis: 1.9, lantaarndrager: 1.3, glasslang: 2.0, staatskwal: 0.7, riemvis: 1.7, pelikaanaal: 2.4, kroonwever: 1.2, kamkwal: 1.8, vampierinktvis: 1.7, dumbo: 2.3, murene: 2.2 };
+    this.phase += dt * (rate[s.id] ?? 6) * ps;
+    if (this.mem) this.school(dt, t, e, flee, threat); else { this.group.position.copy(P); this.group.quaternion.copy(this.quat); }
+    for (const m of this.mats) { m.uniforms.uPhase.value = this.phase; }
+  }
+  private school(dt: number, t: number, e: Senses, flee: boolean, threat: THREE.Vector3) {
+    const I = this.inst!, A = this.alarm; const k = damp(flee ? 3.5 : 1.9, dt);
+    this.mem!.forEach((m, i) => {
+      const w = 1 + 0.35 * Math.sin(t * 0.5 + i) + A * 1.5; T1.copy(m.o); T1.applyQuaternion(this.quat).multiplyScalar(w); T1.x += Math.sin(t * 0.7 + i * 1.7) * 0.5; T1.y += Math.sin(t * 0.9 + i * 2.3) * 0.4; T1.z += Math.cos(t * 0.6 + i * 1.3) * 0.5;
+      T1.add(this.pos).sub(m.p); T1.multiplyScalar(1.15); const l = T1.length(), mx = this.s.speed * (flee ? 3.4 : 1.7) + 0.4; if (l > mx) T1.multiplyScalar(mx / l);
+      T2.copy(m.p).sub(e.pos); let pd = T2.length(); if (pd < 3.2) T1.addScaledVector(T2, ((3.2 - pd) / 3.2) * 4.5 / Math.max(pd, 0.2)); if (threat !== e.pos) { T2.copy(m.p).sub(threat); pd = T2.length(); if (pd < 14) T1.addScaledVector(T2, ((14 - pd) / 14) * 9 / pd); }
+      m.v.lerp(T1, k); m.p.addScaledVector(m.v, dt); if ((i + Math.floor(t * 60)) % 6 === 0) { this.w.query(m.p, HIT); if (HIT.d < 0.6) { m.p.addScaledVector(HIT.n, 0.6 - HIT.d); m.v.addScaledVector(HIT.n, 0.8); } } if (m.p.y > -0.8) m.p.y = -0.8;
+      T3.copy(m.v).addScaledVector(this.dir, 0.35); T3.y *= 0.6; if (T3.lengthSq() > 0.001) { lookQuat(T3.normalize(), Q1); m.q.slerp(Q1, damp(5, dt)); }
+      I.setMatrixAt(i, M1.compose(m.p, m.q, S1.setScalar(m.s)));
+    }); I.instanceMatrix.needsUpdate = true;
+  }
+}
+
+export class Fauna {
+  group = new THREE.Group(); all: Animal[] = [];
+  constructor(w: Terrain, flora: Flora) {
+    const r = rng(99);
+    for (const s of SPECIES) for (const h of s.homes) {
+      const c = v3(...h.p), cnt = s.beh === 'school' ? 1 : h.n;
+      if (s.beh === 'anemone') { let b = 1e9, q = c; for (const a of flora.anemones) { const d = a.distanceTo(c) + (a.y > -9 ? 8 : 0); if (d < b) { b = d; q = a; } } c.copy(q); }
+      for (let i = 0; i < cnt; i++) {
+        const a = new Animal(s, c, h.r, w, r, h.n);
+        if (s.beh === 'glide' || s.beh === 'drift' || s.beh === 'lurk' || s.beh === 'curious') { a.pick(); a.pos.copy(a.goal); a.pick(); }
+        if (s.beh === 'still') { const x = c.x + (r() - 0.5) * 4, z = c.z + (r() - 0.5) * 4; a.base.set(x, w.ground(x, c.y + 14, z) + 3 + r() * 2.2, z); a.pos.copy(a.base); }
+        if (s.beh === 'crawl') { a.pick(); a.pos.set(a.goal.x, w.ground(a.goal.x, c.y, a.goal.z), a.goal.z); a.home.y = a.pos.y; }
+        if (s.beh === 'burrow') { a.home.y = w.ground(c.x, c.y + 4, c.z) + 0.7; a.goal.set(80, a.home.y + 1.0, 50.5); }
+        this.all.push(a); this.group.add(a.group);
+      }
+    }
+  }
+  update(dt: number, t: number, e: Senses) { for (const a of this.all) a.update(dt, t, e, false); }
+}

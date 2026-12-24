@@ -10,12 +10,12 @@ const KEYS: Key[] = [
   { y: -50,  up: 0x5cc6dc, mid: 0x1a7eac, down: 0x0a4374, d: 0.0098, sun: 1.45, sc: 0xdff4ff, au: 0x62bcd8, ad: 0x2a6688, ai: 0.62, ca: 0.7, exp: 1.0 },
   { y: -92,  up: 0x3488bd, mid: 0x0f558c, down: 0x05264f, d: 0.0088, sun: 1.7, sc: 0xb4e0ff, au: 0x3f8dc0, ad: 0x1c4a78, ai: 0.62, ca: 0.2, exp: 1.05 },
   { y: -148, up: 0x1d5c98, mid: 0x0a3565, down: 0x04173a, d: 0.0098, sun: 1.9, sc: 0x8fc6ff, au: 0x2c6da6, ad: 0x173a68, ai: 0.72, ca: 0, exp: 1.1 },
-  { y: -178, up: 0x0b2444, mid: 0x061830, down: 0x041020, d: 0.0165, sun: 0.7, sc: 0x7fb2f0, au: 0x1f4a78, ad: 0x12303f, ai: 0.50, ca: 0, exp: 1.12 },
-  { y: -230, up: 0x07162f, mid: 0x04101f, down: 0x04121a, d: 0.0150, sun: 0, sc: 0x7fb2f0, au: 0x1f3f66, ad: 0x143a3e, ai: 0.42, ca: 0, exp: 1.15 },
-  { y: -288, up: 0x090f2c, mid: 0x070b20, down: 0x0b0a24, d: 0.0165, sun: 0, sc: 0x9f9aff, au: 0x232f66, ad: 0x1c2450, ai: 0.42, ca: 0, exp: 1.15 },
-  { y: -345, up: 0x140f3a, mid: 0x1d1650, down: 0x2b1f66, d: 0.0082, sun: 0, sc: 0xb49fff, au: 0x3b2f80, ad: 0x4a2f7a, ai: 0.62, ca: 0, exp: 1.1 },
-  { y: -400, up: 0x120d36, mid: 0x1f1756, down: 0x17305e, d: 0.0085, sun: 0, sc: 0xb49fff, au: 0x3f3488, ad: 0x35357e, ai: 0.62, ca: 0, exp: 1.1 },
-  { y: -445, up: 0x100c32, mid: 0x141a4c, down: 0x103050, d: 0.0105, sun: 0, sc: 0xb49fff, au: 0x333078, ad: 0x2d4a7a, ai: 0.6, ca: 0, exp: 1.1 },
+  { y: -178, up: 0x0f2f52, mid: 0x09233c, down: 0x061a2c, d: 0.0140, sun: 0.7, sc: 0x7fb2f0, au: 0x1f4a78, ad: 0x1a4458, ai: 1.05, ca: 0, exp: 1.12 },
+  { y: -230, up: 0x0a2340, mid: 0x07202f, down: 0x07262c, d: 0.0125, sun: 0, sc: 0x7fb2f0, au: 0x2c5680, ad: 0x1e5a5c, ai: 1.4, ca: 0, exp: 1.25 },
+  { y: -288, up: 0x0e1840, mid: 0x0b1434, down: 0x120f38, d: 0.0135, sun: 0, sc: 0x9f9aff, au: 0x33448a, ad: 0x2a3470, ai: 1.4, ca: 0, exp: 1.25 },
+  { y: -345, up: 0x140f3a, mid: 0x1d1650, down: 0x2b1f66, d: 0.0082, sun: 0, sc: 0xb49fff, au: 0x6a5ac0, ad: 0x6a4aa8, ai: 1.5, ca: 0, exp: 1.25 },
+  { y: -400, up: 0x120d36, mid: 0x1f1756, down: 0x17305e, d: 0.0085, sun: 0, sc: 0xb49fff, au: 0x6e60c8, ad: 0x4c4ca4, ai: 1.5, ca: 0, exp: 1.25 },
+  { y: -445, up: 0x100c32, mid: 0x141a4c, down: 0x103050, d: 0.0105, sun: 0, sc: 0xb49fff, au: 0x5a5cb8, ad: 0x4478b0, ai: 1.4, ca: 0, exp: 1.25 },
 ];
 const K = KEYS.map((k) => ({ ...k, up: new THREE.Color(k.up), mid: new THREE.Color(k.mid), down: new THREE.Color(k.down), sc: new THREE.Color(k.sc), au: new THREE.Color(k.au), ad: new THREE.Color(k.ad) }));
 

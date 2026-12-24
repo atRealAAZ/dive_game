@@ -115,7 +115,7 @@ export class Player {
   }
   private camera(dt: number, speed: number, D: number) {
     this.camLag.lerp(this.pos, damp(D ? 6.5 : 9, dt));
-    const look = this.look(v3()), t = this.camT.copy(this.camLag); t.y += 0.62 + this.camUp; t.addScaledVector(this.right, -0.0);
+    const look = this.look(v3()), t = this.camT.copy(this.camLag); t.y += 1.0 + this.camUp; t.addScaledVector(this.right, -0.0);
     // begin vanuit een punt dat zeker in het water ligt
     const up = this.world.dist(t); if (up < 0.35) t.copy(this.pos);
     const want = this.camDist + clamp(speed / 12) * 0.9 + D * 0.7, back = look.clone().negate();

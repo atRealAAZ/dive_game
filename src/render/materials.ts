@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { fbm2, rng } from '../core/math';
+import { rng } from '../core/math';
 
 /** Tegelbare ruis: R,G = twee ruisvelden, B,A = helling van R (voor reliëf). */
 function noiseTexture() {
@@ -37,7 +37,6 @@ function noiseTexture() {
   t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   return t;
 }
-void fbm2;
 
 export const PL = 8;
 const col = (h = 0) => new THREE.Color(h);
@@ -80,7 +79,7 @@ varying vec3 vC; varying float vG; varying vec3 vW; varying vec3 vN; varying vec
 attribute vec2 aAO;
 #endif
 #ifdef SWIM
-attribute vec3 aDef; uniform float uPhase; uniform vec4 uSwim; uniform float uPulse;
+attribute vec3 aDef; uniform float uPhase; uniform vec4 uSwim; uniform float uPulse; uniform float uSpread;
 #endif
 #ifdef INST
 attribute vec3 aICol; attribute vec2 aIPh;
@@ -105,8 +104,9 @@ void main(){
     transformed.x += sin(w) * uSwim.x * aDef.x;
     objectNormal.z += cos(w) * uSwim.x * uSwim.y * aDef.x * objectNormal.x;
     transformed.y += sin(f - abs(position.x) * uSwim.w) * uSwim.z * aDef.y;
-    float q = sin(f + aDef.z) * uPulse * aDef.z;
-    transformed.xz *= 1.0 + q; transformed.y -= q * 0.35 * abs(uPulse) * 4.0;
+    // uPulse > 0: klokvorm rond de y-as, < 0: rond de zwemas
+    float q = (sin(f + aDef.z) * abs(uPulse) + uSpread) * aDef.z;
+    if (uPulse >= 0.0) { transformed.xz *= 1.0 + q; transformed.y -= q * 0.4; } else { transformed.xy *= 1.0 + q; transformed.z *= 1.0 - q * 0.12; }
   #endif
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
@@ -143,7 +143,7 @@ uniform vec3 uAmbUp, uAmbDown, uLampP, uLampD, uLampC, uPlayer; uniform float uC
 uniform vec4 uPL[${PL}]; uniform vec3 uPLc[${PL}]; uniform vec4 uDark, uWave;
 uniform vec3 uHi; uniform float uGlowMul; uniform float uSky; uniform float uAlpha;
 varying vec3 vC; varying float vG; varying vec3 vW; varying vec3 vN; varying vec2 vAO; varying float vReact; varying vec3 vL;
-#ifdef TERRAIN
+#ifdef ROCKY
 vec3 bump(vec3 p, vec3 n, float s, float k, out vec2 t){
   vec3 w = pow(abs(n), vec3(5.0)); w /= w.x + w.y + w.z;
   vec4 a = texture2D(uNoise, p.zy * s), b = texture2D(uNoise, p.xz * s), c = texture2D(uNoise, p.xy * s);
@@ -159,11 +159,17 @@ void main(){
     if (dot(n, v) < 0.0) n = -n;
   #endif
   vec3 base = vC; float glow = vG; float ao = vAO.x, sky = vAO.y * uSky;
-  #ifdef TERRAIN
+  #ifdef ROCKY
     vec2 t1, t2;
     vec3 n0 = n;
     n = bump(vW, n, 0.045, 1.5, t1);
     if (dist < 60.0) { vec3 n2 = bump(vW, n, 0.21, 0.9, t2); n = normalize(mix(n2, n, smoothstep(30.0, 60.0, dist))); } else t2 = vec2(0.5);
+  #ifndef TERRAIN
+    base *= 0.66 + 0.5 * t1.r + 0.34 * (t2.g - 0.5);
+    #ifdef STONEDUST
+      base = mix(base, uFogUp * 0.35 + base * 0.5, smoothstep(0.55, 0.95, n0.y) * 0.45);
+    #endif
+  #else
     float flat_ = smoothstep(0.72, 0.93, n0.y) * smoothstep(-170.0, -140.0, vW.y);
     float rp = sin((vW.x * 0.9 + vW.z * 2.1) * 1.3 + t1.r * 9.0);
     n = normalize(n + vec3(0.10, 0.0, 0.22) * rp * flat_ * smoothstep(55.0, 12.0, dist));
@@ -172,10 +178,11 @@ void main(){
     float vz = smoothstep(-168.0, -195.0, vW.y);
     if (vz > 0.0) {
       vec2 u1, u2; bump(vW, n0, 0.018, 0.0, u1); bump(vW + 13.0, n0, 0.009, 0.0, u2);
-      float rdg = 1.0 - smoothstep(0.0, 0.028, abs(u1.r - 0.5)); rdg *= smoothstep(0.52, 0.68, u2.g);
+      float rdg = 1.0 - smoothstep(0.0, 0.017, abs(u1.r - 0.5)); rdg *= smoothstep(0.56, 0.74, u2.g);
       vec3 vein = mix(vec3(0.05, 0.75, 0.62), mix(vec3(0.75, 0.16, 0.9), vec3(0.1, 0.7, 1.0), u2.r), smoothstep(-300.0, -335.0, vW.y));
-      base += vein * rdg * 0.35; glow += rdg * vz * 0.75 * (0.7 + 0.3 * sin(uTime * 0.6 + vW.x * 0.1 + vW.z * 0.07));
+      base += vein * rdg * vz * 0.22; glow += rdg * vz * 0.34 * (0.7 + 0.3 * sin(uTime * 0.6 + vW.x * 0.1 + vW.z * 0.07));
     }
+  #endif
   #endif
   float dayl = exp(min(vW.y, 0.0) * 0.0115);
   float nl = dot(n, uSunDir);
@@ -192,7 +199,7 @@ void main(){
   vec3 lv = uLampP - vW; float ld = length(lv); lv /= ld;
   float cone = smoothstep(0.76, 0.975, dot(-lv, uLampD));
   float ndl = max(dot(n, lv) * 0.75 + 0.25, 0.0);
-  L += uLampC * ndl * (cone * 60.0 / (28.0 + ld * ld * 0.42) + 0.22 / (1.0 + ld * ld * 0.05));
+  L += uLampC * ndl * (cone * 60.0 / (26.0 + ld * ld * 0.20) + 0.30 / (1.0 + ld * ld * 0.04));
   for (int i = 0; i < ${PL}; i++) {
     vec3 pv = uPL[i].xyz - vW; float pd = length(pv); float r = uPL[i].w;
     float at = max(0.0, 1.0 - pd / r); at *= at;
@@ -210,7 +217,7 @@ void main(){
   g *= 1.0 + vReact * 1.6;
   g *= smoothstep(uDark.w * 0.45, uDark.w, distance(vW, uDark.xyz)) * 0.94 + 0.06;
   if (uWave.w >= 0.0) { float wd = distance(vW, uWave.xyz); g *= 1.0 + 1.1 * smoothstep(uWave.w, uWave.w - 25.0, wd); c += vC * 2.5 * exp(-abs(wd - uWave.w) * 0.14) * step(vW.y, -280.0); }
-  c += base * g * 2.4;
+  c += base * g * 1.75;
   c += uHi * (0.12 + fr * 1.6);
   float fog = fogAmt(dist);
   // licht dringt door de mist heen
@@ -225,16 +232,17 @@ void main(){
 }`;
 
 export interface MatOpts {
-  terrain?: boolean; inst?: boolean; swim?: [number, number, number, number]; pulse?: number;
+  terrain?: boolean; stone?: boolean; inst?: boolean; swim?: [number, number, number, number]; pulse?: number;
   sway?: [number, number, number]; double?: boolean; shiny?: boolean; jelly?: boolean; sky?: number; glow?: number;
 }
 export type UMat = THREE.ShaderMaterial & { uniforms: Record<string, THREE.IUniform> };
 
 export function mat(o: MatOpts = {}): UMat {
   const defines: Record<string, string> = {};
-  if (o.terrain) defines.TERRAIN = '';
+  if (o.terrain) { defines.TERRAIN = ''; defines.ROCKY = ''; }
+  if (o.stone) { defines.ROCKY = ''; defines.STONEDUST = ''; }
   if (o.inst) defines.INST = '';
-  if (o.swim || o.pulse) defines.SWIM = '';
+  if (o.swim || o.pulse !== undefined) defines.SWIM = '';
   if (o.sway) defines.SWAY = '';
   if (o.double) defines.DOUBLE = '';
   if (o.shiny) defines.SHINY = '';
@@ -244,7 +252,7 @@ export function mat(o: MatOpts = {}): UMat {
     side: o.double || o.jelly ? THREE.DoubleSide : THREE.FrontSide,
     uniforms: {
       ...G,
-      uPhase: { value: 0 }, uSwim: { value: new THREE.Vector4(...(o.swim ?? [0, 0, 0, 0])) }, uPulse: { value: o.pulse ?? 0 },
+      uPhase: { value: 0 }, uSwim: { value: new THREE.Vector4(...(o.swim ?? [0, 0, 0, 0])) }, uPulse: { value: o.pulse ?? 0 }, uSpread: { value: 0 },
       uSway: { value: new THREE.Vector3(...(o.sway ?? [0, 0, 0])) },
       uHi: { value: new THREE.Color(0, 0, 0) }, uGlowMul: { value: o.glow ?? 1 }, uSky: { value: o.sky ?? 1 }, uAlpha: { value: 1 },
     },

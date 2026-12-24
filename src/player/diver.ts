@@ -46,7 +46,7 @@ export class Diver {
       // warme zijbiezen, zodat het silhouet altijd leesbaar blijft
       const side = Math.abs(p.x) > 0.13 && p.z > 0.2 && p.z < 0.5 && Math.abs(p.y + 0.005) < 0.022 && Math.abs(p.x) < 0.21;
       const leg = p.z < -0.2 && p.z > -0.9 && Math.abs(p.y) < 0.016 && Math.abs(p.x) > 0.135;
-      return [side || leg ? hex(WARM) : c];
+      return [side || leg ? hex(WARM) : c, 0.12];
     } });
     // vinnen: lang en soepel, zoals van een vrijduiker
     for (const s of [1, -1]) {
@@ -58,7 +58,7 @@ export class Diver {
     }
     // flessen, slang, masker en lampje
     for (const s of [1, -1]) {
-      m.tube([v3(s * 0.066, 0.165, 0.02), v3(s * 0.066, 0.17, 0.46)], (v) => 0.062 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(v * 2 - 1), 7))), { paint: (_u, v) => [v > 0.72 && v < 0.8 ? hex(0x3a3f45) : hex(0xf2b33d)], bone: 2 }, 12, 22);
+      m.tube([v3(s * 0.066, 0.165, 0.02), v3(s * 0.066, 0.17, 0.46)], (v) => 0.062 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(v * 2 - 1), 7))), { paint: (_u, v) => [v > 0.72 && v < 0.8 ? hex(0x3a3f45) : hex(0xf2b33d), 0.12], bone: 2 }, 12, 22);
       m.tube([v3(s * 0.066, 0.18, 0.47), v3(s * 0.13, 0.14, 0.58), v3(s * 0.13, 0.03, 0.74), v3(s * 0.05, -0.05, 0.88)], () => 0.013, { paint: 0x11181d, bone: (_u, v) => [2, 3, smooth(0.2, 0.7, v)] }, 6, 14);
     }
     m.tube([v3(-0.1, 0.21, 0.3), v3(0.1, 0.21, 0.3)], () => 0.016, { paint: 0x252b30, bone: 2 }, 6, 4);
