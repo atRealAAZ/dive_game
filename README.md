@@ -38,7 +38,7 @@ npm run dev
 - **Kleine raadsels.** Vijftien soorten laten zich pas echt zien als je iets doet: stil hangen, meezwemmen, de lamp aan of juist uit, een rol maken, of op hun rug gaan liggen. De tip staat in het logboek, bij het silhouet.
 - **Druk.** Dieper dan je pak aankan vernauwt het beeld, barst je masker en versnellen adem en hartslag. Net te diep houd je ruim twintig tellen vol, veel te diep ongeveer zes. Je lint wijst dan naar het heiligdom dat je pak sterker maakt.
 - **Heiligdommen.** Vijf ontdekte soorten uit een zone wekken het heiligdom van die zone. Per soort gaat er een steen branden, met een lichtstraal die je van ver ziet. Je pak kan dan een zone dieper, en dat zie je aan de lichtbanden en het langere lint.
-- **Meeliften.** Manta's, de bultrug en de lantaarndrager nemen je mee als je rustig op hun rug gaat liggen. Stromingen (dunne lichte strepen in het water) brengen je snel verder. Sprint om los te laten.
+- **Meeliften.** Manta's, de bultrug en de lantaarndrager nemen je mee als je rustig op hun rug gaat liggen. Stromingen (dunne lichte strepen in het water) brengen je snel verder. Laat los met `Shift` of `Spatie`; na een tijdje zet het dier je zelf af.
 - **Gevaar.** De haai cirkelt en valt uit in een rechte lijn: sprint opzij. De reuzeninktvis komt op je lamp af: doe hem uit. In de afgrond zwemt iets kolossaals: lamp uit of dekking achter een ruïne.
 - **Het laatste.** Bij het hart op de bodem wacht iets wat je niet kunt bevechten. Ontwijk het, en geef het daarna wat het zoekt. Wie de game al had uitgespeeld, komt het alsnog tegen.
 - **Falen** bestaat niet. Je drijft terug naar het laatste rustpunt en houdt alles wat je ontdekte. Opslaan gaat vanzelf, in de browser.
