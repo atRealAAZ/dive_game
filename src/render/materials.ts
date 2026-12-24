@@ -115,6 +115,10 @@ void main(){
   #ifdef USE_INSTANCING
     wp = instanceMatrix * wp; nn = mat3(instanceMatrix) * nn;
     vec3 base = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+    #ifdef SWAY
+      // planten vlak voor de camera krimpen weg in plaats van het beeld te vullen
+      float isc = length(instanceMatrix[1].xyz); wp.xyz = mix(instanceMatrix[3].xyz, wp.xyz, smoothstep(0.7 * isc, 2.2 * isc + 0.9, distance(cameraPosition, base)));
+    #endif
   #else
     vec3 base = modelMatrix[3].xyz;
   #endif
@@ -200,7 +204,10 @@ void main(){
   vec3 lv = uLampP - vW; float ld = length(lv); lv /= ld;
   float cone = smoothstep(0.76, 0.975, dot(-lv, uLampD));
   float ndl = max(dot(n, lv) * 0.75 + 0.25, 0.0);
-  L += uLampC * ndl * (cone * (0.3 + 0.7 * smoothstep(1.0, 11.0, ld)) * 60.0 / (26.0 + ld * ld * 0.20) + 0.30 / (1.0 + ld * ld * 0.04));
+  #ifndef ROCKY
+    ndl *= 0.42; // lichte dieren en planten vlakbij de lamp niet laten uitbijten
+  #endif
+  L += uLampC * ndl * (1.0 - 0.75 * clamp(glow * 1.6, 0.0, 1.0)) * (cone * (0.15 + 0.85 * smoothstep(1.0, 12.0, ld)) * 60.0 / (26.0 + ld * ld * 0.20) + 0.30 / (1.0 + ld * ld * 0.04));
   for (int i = 0; i < ${PL}; i++) {
     vec3 pv = uPL[i].xyz - vW; float pd = length(pv); float r = uPL[i].w;
     float at = max(0.0, 1.0 - pd / r); at *= at;

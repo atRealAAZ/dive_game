@@ -10,9 +10,9 @@ const CSS = `
 h1{font-family:Optima,Candara,"Gill Sans","Avenir Next",sans-serif;font-weight:400;font-size:clamp(56px,10.5vw,150px);letter-spacing:.24em;margin:0 -.24em 0 0;line-height:1;text-shadow:0 2px 50px rgba(3,30,50,.45)}
 button{all:unset;cursor:pointer;font-size:18px;letter-spacing:.03em;padding:11px 26px;border-radius:99px;transition:background .25s,color .25s;color:var(--ink);text-align:center;text-shadow:0 1px 12px rgba(0,20,35,.5)}
 button:hover{background:rgba(234,246,247,.16)}button:focus-visible{outline:2px solid var(--warm);outline-offset:2px}button.go{background:rgba(234,246,247,.92);color:#0b3247;text-shadow:none}button.go:hover{background:#fff}
-#title{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:15vh 24px 6vh;text-align:center}
+#title{background:linear-gradient(0deg,rgba(2,34,54,.6),rgba(2,34,54,.28) 18%,transparent 36%);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:15vh 24px 6vh;text-align:center}
 #title .m{display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:230px}
-#title p{margin:0;color:var(--dim);font-size:15px;line-height:1.6;max-width:62ch;text-shadow:0 1px 12px rgba(0,20,35,.7)}
+#title p{margin:0;color:var(--ink);font-size:15px;line-height:1.6;max-width:62ch;text-shadow:0 1px 12px rgba(0,20,35,.7)}
 #title>div{margin-top:auto;margin-bottom:5vh}
 #load{width:230px;height:2px;background:var(--faint);border-radius:2px;overflow:hidden;margin:22px auto}#load i{display:block;height:100%;width:0;background:var(--ink);transition:width .15s}
 #pause{display:flex;overflow:auto;padding:20px 0;background:rgba(3,18,30,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
@@ -20,7 +20,7 @@ button:hover{background:rgba(234,246,247,.16)}button:focus-visible{outline:2px s
 .row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:9px 26px;font-size:16px;color:var(--ink)}.row input[type=range]{width:180px;accent-color:var(--warm)}.row input[type=checkbox]{width:20px;height:20px;accent-color:var(--warm)}
 #pause .set{border-top:1px solid var(--faint);border-bottom:1px solid var(--faint);margin:10px 0;padding:10px 0}
 .keys{display:grid;grid-template-columns:1fr 1fr;gap:5px 26px;padding:10px 26px;font-size:14px;color:var(--dim)}.keys b{color:var(--ink);font-weight:500}
-#log .l{position:absolute;left:0;top:0;bottom:0;width:min(56vw,860px);padding:4.5vh 2vw 4vh 4vw;overflow:auto;scrollbar-width:none;background:linear-gradient(90deg,rgba(2,16,28,.62),rgba(2,16,28,.42) 70%,transparent)}
+#log .l{position:absolute;left:0;top:0;bottom:0;width:min(56vw,860px);padding:4.5vh 2vw 4vh 4vw;overflow:auto;scrollbar-width:none;background:linear-gradient(90deg,rgba(2,16,28,.62),rgba(2,16,28,.5) 45%,rgba(2,16,28,.22) 78%,transparent)}
 #log h2{font-family:Optima,Candara,"Avenir Next",sans-serif;font-weight:400;font-size:34px;margin:0 0 2.2vh}#log h3{font-weight:500;font-size:15px;margin:1.7vh 0 7px;color:var(--dim);display:flex;justify-content:space-between;max-width:760px}
 .g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;max-width:760px}
 .card{padding:0;border-radius:12px;aspect-ratio:1.28;background:rgba(234,246,247,.07);position:relative;overflow:hidden}.card:hover{background:rgba(234,246,247,.14)}.card.sel{background:rgba(234,246,247,.2);box-shadow:inset 0 0 0 1.5px var(--ink)}

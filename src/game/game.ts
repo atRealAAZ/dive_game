@@ -13,7 +13,7 @@ import { Flora } from '../world/flora';
 import { HEART_NEED, START, toDepth, zoneAt } from '../world/layout';
 import { NODES, nearest, route } from '../world/nav';
 import { Player } from '../player/player';
-import { Fauna, model, type Animal, type Senses } from '../creatures/fauna';
+import { Fauna, type Animal, type Senses } from '../creatures/fauna';
 import { Colossus, Shark, Squid, type Ctx } from '../creatures/threats';
 import { GIANTS, SPECIES, byId } from '../creatures/species';
 import { Album } from './album';
@@ -34,7 +34,7 @@ export class Game {
   pressure = 0; hurt = 0; private hurtAt = 0; danger = 0; private faint = 0; private fade = 0; private fadeT = 1; private strain = 0;
   prog: Record<string, number> = {}; watching: Animal | null = null; private tickAt = 0; private calmFor = 0;
   private wake = 0; private wk = 0; private wakeI = -1; private idle = 0; private wispT = 0; private wisp: { p: THREE.Vector3; path: THREE.Vector3[]; i: number; life: number } | null = null; goalName = ''; nodes = NODES; nav = { nearest, route };
-  private q = 0; private qCap = 0; private frames: number[] = []; private last = 0; private lastTick = 0; private good = 0; stats = { fps: 0, calls: 0, tris: 0, ms: 0 }; overlay = false; debug = new URLSearchParams(location.search).has('debug'); god = false; auto = true;
+  private q = 0; private qCap = 0; private frames: number[] = []; private last = 0; private lastTick = 0; private good = 0; private trail: number[] = []; private hold = 0; stats = { fps: 0, calls: 0, tris: 0, ms: 0 }; overlay = false; debug = new URLSearchParams(location.search).has('debug'); god = false; auto = true;
   private lampHint = 0; private moved = 0; private titleT = 0; private near8: { pos: THREE.Vector3; color: THREE.Color; r: number; k: number }[] = []; private seen: Set<string> = new Set();
 
   constructor(private canvas: HTMLCanvasElement, root: HTMLElement) {
@@ -136,7 +136,8 @@ export class Game {
 
   private press(dt: number) {
     const y = this.p.pos.y, over = LIMIT[Math.min(3, this.save.shrines)] - y; if (this.faint > 0) { this.faint -= dt; this.p.push.y += dt * 2.2; if (this.faint <= 0) { this.spawn(this.save.checkpoint); this.p.control = 1; } return; }
-    if (over > 0 && !this.god) this.pressure += dt * lerp(1 / 26, 1 / 6, clamp(over / 24)); else this.pressure -= dt * 0.24; this.pressure = clamp(this.pressure, 0, 1.02); if (this.t - this.hurtAt > 5) this.hurt = Math.max(0, this.hurt - dt * 0.05); this.strain = clamp(Math.max(this.pressure, this.hurt * 0.7));
+    // net te diep: ruim twintig tellen; veel te diep: zes
+    if (over > 0 && !this.god) this.pressure += dt * lerp(1 / 60, 1 / 6, Math.pow(clamp(over / 29), 1.6)); else this.pressure -= dt * 0.24; this.pressure = clamp(this.pressure, 0, 1.02); if (this.t - this.hurtAt > 5) this.hurt = Math.max(0, this.hurt - dt * 0.05); this.strain = clamp(Math.max(this.pressure, this.hurt * 0.7));
     if (this.pressure >= 1 || this.hurt >= 1) { this.faint = 2.6; this.fadeT = 0; this.audio.faint(); this.ui.clearHints(); for (const q of [this.shark, this.squid]) if (q.group.visible) q.go('leave'); }
   }
 
@@ -214,7 +215,11 @@ export class Game {
   /** Houdt de framerate in de gaten en kiest zo nodig een lichtere stand. */
   private adapt(ms: number) {
     if (document.hidden || ms > 400 || this.mode === 'log') return; this.frames.push(ms); if (this.frames.length < 90) return; const s = this.frames.sort((a, b) => a - b), med = s[45], p80 = s[72]; this.frames = [];
-    if ((med > 18.6 || p80 > 24) && this.q < QUALITY.length - 1) { this.q++; this.qCap = Math.max(this.qCap, this.q); this.good = 0; this.resize(); } else if (this.stats.ms < 7 && med < 17.4) { if (++this.good > 40 && this.q > 0 && this.q > this.qCap - 1) { this.q--; this.good = -200; this.resize(); } }
+    if (this.hold > 0) { this.hold--; return; }
+    // Helemaal onderaan en nog steeds geen winst? Dan zit de rem ergens anders (zoals de energiebesparing van Safari)
+    // en gaat het beeld terug naar waar het begon. Niet eerder oordelen: door vsync springt de framerate in stappen.
+    const n = this.trail.length; if (n >= 2 && this.q === QUALITY.length - 1 && med > 18.6 && med > this.trail[0] * 0.92) { this.q -= n; this.trail = []; this.hold = 200; this.resize(); return; }
+    if ((med > 18.6 || p80 > 24) && this.q < QUALITY.length - 1) { this.trail.push(med); this.q++; this.qCap = Math.max(this.qCap, this.q); this.good = 0; this.resize(); } else if (this.stats.ms < 7 && med < 17.4) { if (++this.good > 40 && this.q > 0 && this.q > this.qCap - 1) { this.q--; this.trail = []; this.good = -200; this.resize(); } }
   }
   private info() { const p = this.p.pos, g = this.debug ? this.goal() : null; this.ui.el.dbg.textContent = `${this.stats.fps.toFixed(0)} fps   ${this.stats.ms.toFixed(1)} ms cpu   stand ${this.q}\n${this.stats.calls} draw calls   ${(this.stats.tris / 1e6).toFixed(2)} M driehoeken\ndiepte ${Math.round(toDepth(p.y))} m` + (this.debug ? `\nxyz ${p.x.toFixed(0)} ${p.y.toFixed(0)} ${p.z.toFixed(0)}   druk ${this.pressure.toFixed(2)}   letsel ${this.hurt.toFixed(2)}\nhaai ${this.shark.state}   inktvis ${this.squid.state}   Slaper ${this.colossus.state}\ndoel ${g ? this.goalName : 'geen'}\n\n1 rif  2 schemering  3 middernacht  4 afgrond  5 hart\nN soorten van deze zone   G onkwetsbaar ${this.god ? 'aan' : 'uit'}   T roep gevaar` : ''); }
   // ---- testmodus ----
@@ -224,4 +229,3 @@ export class Game {
   /** Voor geautomatiseerde tests: zonder beeld vooruitspoelen. */
   sim(n: number, dt = 1 / 30) { for (let i = 0; i < n; i++) { this.input.update(dt, this.set.sens, this.set.invertY); this.tick(dt); this.input.endFrame(); } }
 }
-void model;

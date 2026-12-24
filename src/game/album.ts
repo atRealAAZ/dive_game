@@ -6,6 +6,7 @@ import type { Environment } from '../render/environment';
 import { damp, v3 } from '../core/math';
 
 const POSE: Record<string, [number, number]> = { zeeschildpad: [0.75, 0.5], manta: [0.7, 0.6], pissebed: [0.8, 0.55], lantaarndrager: [0.75, 0.45], slaper: [1.15, 0.08] };
+const SMALL: Record<string, number> = { nautilus: 0.72, dumbo: 0.8, clownvis: 0.88, doktersvis: 0.88, zeepaardje: 0.9, wimpelvis: 0.88, maanvis: 0.85, vampierinktvis: 0.88, kroonwever: 0.9 };
 const pose = (id: string) => POSE[id] ?? [1.05, 0.1];
 
 /** Draaiende 3D-weergave van het logboek, plus de kleine plaatjes in het overzicht. */
@@ -15,7 +16,7 @@ export class Album {
   private build(id: string) {
     const m = model(id), g = new THREE.Group(), mats: UMat[] = [];
     for (const [q, o] of [[m.geo, m.o], [m.jelly, m.jo]] as const) if (q && o) { const mt = mat(o); mats.push(mt); const x = new THREE.Mesh(q, mt); x.frustumCulled = false; if (o.jelly) x.renderOrder = 3; g.add(x); }
-    m.geo.computeBoundingSphere(); const s = m.geo.boundingSphere!; g.children.forEach((c) => c.position.copy(s.center).negate()); const out = new THREE.Group(); out.add(g); out.scale.setScalar(1 / s.radius); return { out, mats };
+    m.geo.computeBoundingSphere(); const s = m.geo.boundingSphere!; g.children.forEach((c) => c.position.copy(s.center).negate()); const out = new THREE.Group(); out.add(g); out.scale.setScalar((SMALL[id] ?? 1) / s.radius); return { out, mats };
   }
   private light(k: number) {
     G.uFogD.value = 0.0004; G.uCaus.value = 0; G.uAmbUp.value.setRGB(0.55, 0.72, 0.85).multiplyScalar(1.1 * k); G.uAmbDown.value.setRGB(0.12, 0.2, 0.3).multiplyScalar(k); G.uSunC.value.setRGB(1.5, 1.45, 1.3).multiplyScalar(0.8 * k); G.uPL.value.forEach((v) => v.set(0, 9999, 0, 1)); G.uDark.value.set(0, 9999, 0, 1);

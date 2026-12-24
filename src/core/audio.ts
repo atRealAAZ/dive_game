@@ -13,6 +13,7 @@ const LOUD = 1.9;
 const semi = (n: number) => Math.pow(2, n / 12);
 
 export class Audio {
+  end: AudioNode | null = null;
   ctx: AudioContext | null = null; private out!: GainNode; private wet!: GainNode; private music!: GainNode; private lp!: BiquadFilterNode; private noiseBuf!: AudioBuffer;
   private water!: { g: GainNode; f: BiquadFilterNode }; private drone!: { o: OscillatorNode[]; g: GainNode; f: BiquadFilterNode }; private dread!: { g: GainNode; f: BiquadFilterNode; o: OscillatorNode[] }; private swimN!: { g: GainNode; f: BiquadFilterNode };
   private next = 0; private chord = 0; private plk = 4; private whale = 14; private beat = 0; private creak = 0; vol = 0.8; private quiet = 1; quietT = 1; private final_ = 0;
@@ -21,7 +22,10 @@ export class Audio {
   start() {
     if (this.ctx) { void this.ctx.resume(); return; }
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext; if (!AC) return;
-    const c = this.ctx = new AC(), t = c.currentTime; const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(c.destination);
+    const c = this.ctx = new AC(), t = c.currentTime; const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
+    // begrenzer: ook als gevaar, druk en muziek samenvallen mag er niets vervormen
+    const lim = this.end = c.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
+    const trim = c.createGain(); trim.gain.value = 0.8; comp.connect(trim); trim.connect(lim); lim.connect(c.destination);
     this.out = c.createGain(); this.out.gain.value = 0; this.out.gain.linearRampToValueAtTime(this.vol * LOUD, t + 3); this.out.connect(comp);
     const n = c.sampleRate * 2; this.noiseBuf = c.createBuffer(1, n, c.sampleRate); { const d = this.noiseBuf.getChannelData(0); let b = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b = b * 0.985 + w * 0.12; d[i] = w * 0.35 + b * 0.9; } }
     // galm: uitstervende ruis, donkerder naarmate hij langer duurt
