@@ -79,11 +79,11 @@ interface Item { k: Kind; v: number; m: THREE.Matrix4; c: RGB; p: number }
 
 export class Flora {
   group = new THREE.Group();
-  private sets: { mesh: THREE.InstancedMesh; far: number; c: THREE.Vector3; r: number }[] = [];
+  private sets: { mesh: THREE.InstancedMesh; low: THREE.InstancedMesh; far: number; c: THREE.Vector3; r: number }[] = [];
   count = 0; anemones: THREE.Vector3[] = [];
 
   constructor(world: Terrain, clear: Clear[]) {
-    const defs = models(), r = rng(2024), items = new Map<string, Item[]>();
+    const defs = models(); Mesher.lod = 0.5; const low = models(); Mesher.lod = 1; const r = rng(2024), items = new Map<string, Item[]>();
     const P = v3(), N = v3(), Q = new THREE.Quaternion(), Y = v3(0, 1, 0), S = v3(), T = v3();
     const put = (k: Kind, s: number, align: number, c: RGB, ds = 0.35, sink = 0.05, jit = 0.9) => {
       for (const q of clear) if (Math.hypot(q.x - P.x, q.z - P.z) < q.r && Math.abs(q.y - P.y) < q.r + 6) return;
@@ -150,9 +150,12 @@ export class Flora {
       l.forEach((it, i) => { im.setMatrixAt(i, it.m); c.set(it.c, i * 3); ph[i * 2] = it.p; ph[i * 2 + 1] = 1; });
       g.setAttribute('aICol', new THREE.InstancedBufferAttribute(c, 3)); g.setAttribute('aIPh', new THREE.InstancedBufferAttribute(ph, 2));
       im.computeBoundingSphere(); im.matrixAutoUpdate = false; this.group.add(im);
-      this.sets.push({ mesh: im, far: d.far, c: im.boundingSphere!.center, r: im.boundingSphere!.radius }); this.count += l.length;
+      // zelfde planten met minder driehoeken voor verderop
+      const ls = low[k].g[+v], lg = new THREE.BufferGeometry(); for (const n in ls.attributes) lg.setAttribute(n, ls.attributes[n]); lg.setIndex(ls.index); lg.setAttribute('aICol', g.attributes.aICol); lg.setAttribute('aIPh', g.attributes.aIPh);
+      const lm = new THREE.InstancedMesh(lg, m, l.length); lm.instanceMatrix = im.instanceMatrix; lm.boundingSphere = im.boundingSphere; lm.matrixAutoUpdate = false; lm.visible = false; this.group.add(lm);
+      this.sets.push({ mesh: im, low: lm, far: d.far, c: im.boundingSphere!.center, r: im.boundingSphere!.radius }); this.count += l.length;
     }
   }
-  cull(cam: THREE.Vector3, far: number, q = 1) { for (const s of this.sets) s.mesh.visible = s.c.distanceTo(cam) - s.r < Math.min(far * 0.92, s.far * q); }
+  cull(cam: THREE.Vector3, far: number, q = 1) { for (const s of this.sets) { const d = s.c.distanceTo(cam) - s.r, on = d < Math.min(far * 0.92, s.far * q), near = d < 7 * q; s.mesh.visible = on && near; s.low.visible = on && !near; } }
 }
 void M4;

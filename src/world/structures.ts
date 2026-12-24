@@ -167,14 +167,14 @@ export class Heart {
     this.group.add(b.mesh()); this.gl = mat({ double: true, glow: 0.1 }); this.group.add(new THREE.Mesh(gl.build(), this.gl));
     const cm = new Mesher(); cm.grid(40, 26, (u, v, o) => { const a = u * TAU, e = (v - 0.5) * Math.PI, n = 1 + 0.10 * Math.sin(a * 6 + e * 5) * Math.cos(e); o.set(-Math.cos(a) * Math.cos(e) * 2.2 * n, Math.sin(e) * 2.6, Math.sin(a) * Math.cos(e) * 2.2 * n); }, { paint: (u, v) => { const q = Math.pow(0.5 + 0.5 * Math.sin(u * TAU * 6 + (v - 0.5) * Math.PI * 5), 3); return [mixRGB(hex(0x2a3560), hex(0xcdf4ff), q), 0.25 + q]; } }, true);
     this.core = new THREE.Mesh(cm.build(), mat({ glow: 0.03, shiny: true })); this.core.position.copy(this.pos); this.group.add(this.core);
-    this.halo = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), addMat(`varying vec3 vN; varying vec3 vV; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition-w.xyz); gl_Position = projectionMatrix*viewMatrix*w; }`, `varying vec3 vN; varying vec3 vV; uniform float uK; void main(){ float f = max(dot(vN,vV),0.0); gl_FragColor = vec4(mix(vec3(0.4,0.7,1.0),vec3(1.0,0.95,0.8),uK)*uK*pow(f,3.0)*0.9, 1.0); }`, { uK: { value: 0 } }, THREE.FrontSide)); this.halo.position.copy(this.pos); this.group.add(this.halo);
+    this.halo = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), addMat(`varying vec3 vN; varying vec3 vV; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition-w.xyz); gl_Position = projectionMatrix*viewMatrix*w; }`, `varying vec3 vN; varying vec3 vV; uniform float uK; void main(){ float f = max(dot(vN,vV),0.0); gl_FragColor = vec4(mix(vec3(0.4,0.7,1.0),vec3(1.0,0.95,0.8),uK)*uK*pow(f,3.0)*0.55, 1.0); }`, { uK: { value: 0 } }, THREE.FrontSide)); this.halo.position.copy(this.pos); this.group.add(this.halo);
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.0, 160, 26, 1, true).translate(0, 80, 0), beamMat(new THREE.Color(0xcdeeff))); this.beam.position.copy(this.pos); this.beam.visible = false; this.group.add(this.beam);
   }
   update(dt: number, t: number, near: number) {
     this.group.visible = near < 260; const p = 0.5 + 0.5 * Math.sin(t * 1.1);
     this.orbs.forEach((o, i) => { const u = (o.material as UMat).uniforms.uGlowMul; u.value += ((i < this.count ? 0.9 : 0.05) - u.value) * damp(1.5, dt); });
-    this.gl.uniforms.uGlowMul.value = 0.12 + 0.1 * p * (this.count / HEART_NEED) + this.k * 0.8; (this.core.material as UMat).uniforms.uGlowMul.value = 0.03 + 0.10 * p * (this.count >= HEART_NEED ? 1 : 0.2) + this.k * 1.5;
-    this.core.rotation.y = t * 0.12; this.core.scale.setScalar(1 + 0.05 * p * (0.3 + this.k)); this.halo.scale.setScalar(4 + this.k * 9); (this.halo.material as UMat).uniforms.uK.value = this.k; this.beam.visible = this.k > 0.02; (this.beam.material as UMat).uniforms.uK.value = this.k * 0.6;
+    this.gl.uniforms.uGlowMul.value = 0.12 + 0.1 * p * (this.count / HEART_NEED) + this.k * 0.8; (this.core.material as UMat).uniforms.uGlowMul.value = 0.03 + 0.10 * p * (this.count >= HEART_NEED ? 1 : 0.2) + this.k * 0.7;
+    this.core.rotation.y = t * 0.12; this.core.scale.setScalar(1 + 0.05 * p * (0.3 + this.k)); this.halo.scale.setScalar(3.4 + this.k * 4.6); (this.halo.material as UMat).uniforms.uK.value = this.k; this.beam.visible = this.k > 0.02; (this.beam.material as UMat).uniforms.uK.value = this.k * 0.38;
   }
 }
 

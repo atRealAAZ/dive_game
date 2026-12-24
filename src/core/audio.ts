@@ -9,6 +9,7 @@ const MOODS: Mood[] = [
   { root: 73.42, scale: [0, 2, 3, 7, 8, 12, 14], pad: 0.55, bright: 480, pluck: 0.42, noise: 0.35, type: 'sine' },          // D, donker
   { root: 82.41, scale: [0, 2, 6, 7, 11, 12, 14, 18], pad: 0.60, bright: 950, pluck: 0.65, noise: 0.28, type: 'triangle' },   // E lydisch: vreemd en wijd
 ];
+const LOUD = 1.9;
 const semi = (n: number) => Math.pow(2, n / 12);
 
 export class Audio {
@@ -21,7 +22,7 @@ export class Audio {
     if (this.ctx) { void this.ctx.resume(); return; }
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext; if (!AC) return;
     const c = this.ctx = new AC(), t = c.currentTime; const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(c.destination);
-    this.out = c.createGain(); this.out.gain.value = 0; this.out.gain.linearRampToValueAtTime(this.vol, t + 3); this.out.connect(comp);
+    this.out = c.createGain(); this.out.gain.value = 0; this.out.gain.linearRampToValueAtTime(this.vol * LOUD, t + 3); this.out.connect(comp);
     const n = c.sampleRate * 2; this.noiseBuf = c.createBuffer(1, n, c.sampleRate); { const d = this.noiseBuf.getChannelData(0); let b = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b = b * 0.985 + w * 0.12; d[i] = w * 0.35 + b * 0.9; } }
     // galm: uitstervende ruis, donkerder naarmate hij langer duurt
     const L = c.sampleRate * 5, ir = c.createBuffer(2, L, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let y = 0; for (let i = 0; i < L; i++) { const k = i / L, a = lerp(0.5, 0.04, Math.sqrt(k)); y += ((Math.random() * 2 - 1) - y) * a; d[i] = y * Math.pow(1 - k, 2.6) * 1.8; } }
@@ -32,8 +33,8 @@ export class Audio {
     const osc = (l: number[], type: OscillatorType, f: number) => { const g = c.createGain(); g.gain.value = 0; const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = f; const o = l.map((x) => { const q = c.createOscillator(); q.type = type; q.frequency.value = x; q.connect(fl); q.start(); return q; }); fl.connect(g); g.connect(this.lp); return { o, g, f: fl }; };
     this.drone = osc([73.4, 73.8, 110.1], 'sawtooth', 180); this.dread = osc([41.2, 43.6, 58.3], 'sawtooth', 140); this.next = t + 0.5; this.ready = true;
   }
-  setVolume(v: number) { this.vol = v; if (this.ctx) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.1); }
-  suspend(b: boolean) { if (!this.ctx) return; this.out.gain.setTargetAtTime(b ? this.vol * 0.25 : this.vol, this.ctx.currentTime, 0.25); }
+  setVolume(v: number) { this.vol = v; if (this.ctx) this.out.gain.setTargetAtTime(v * LOUD, this.ctx.currentTime, 0.1); }
+  suspend(b: boolean) { if (!this.ctx) return; this.out.gain.setTargetAtTime((b ? this.vol * 0.25 : this.vol) * LOUD, this.ctx.currentTime, 0.25); }
 
   private tone(f: number, at: number, a: number, h: number, r: number, g: number, type: OscillatorType = 'sine', dst: AudioNode = this.music, pan = 0, glide = 0) {
     const c = this.ctx!, o = c.createOscillator(), e = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); if (glide) o.frequency.exponentialRampToValueAtTime(Math.max(18, f * glide), at + a + h + r);

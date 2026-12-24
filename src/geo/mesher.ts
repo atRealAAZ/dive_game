@@ -17,6 +17,8 @@ export interface Blob { a: number[]; b?: number[]; r: number | number[]; r2?: nu
 const _v = new THREE.Vector3();
 /** Verzamelt onderdelen tot één mesh met alle attributen die onze shader kent. */
 export class Mesher {
+  /** Kleiner dan 1: dezelfde vorm met minder driehoeken, voor op afstand. */
+  static lod = 1;
   pos: number[] = []; nor: number[] = []; col: number[] = []; glow: number[] = []; def: number[] = []; sway: number[] = []; si: number[] = []; sw: number[] = []; idx: number[] = [];
   private hasDef = false; private hasSway = false; private hasSkin = false;
 
@@ -55,6 +57,7 @@ export class Mesher {
   }
   /** Parametrisch oppervlak; wrap sluit u (buizen, lijven). */
   grid(nu: number, nv: number, f: (u: number, v: number, o: THREE.Vector3) => void, o: Part, wrap = false) {
+    if (Mesher.lod < 1) { nu = Math.max(Math.min(nu, wrap ? (nu > 8 ? 8 : 3) : 1), Math.round(nu * Mesher.lod)); nv = Math.max(1, Math.round(nv * Mesher.lod)); }
     const pos: number[] = [], uv: number[] = [], idx: number[] = [], p = new THREE.Vector3(), cu = wrap ? nu : nu + 1;
     for (let j = 0; j <= nv; j++) for (let i = 0; i < cu; i++) { f(i / nu, j / nv, p); pos.push(p.x, p.y, p.z); uv.push(i / nu, j / nv); }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {

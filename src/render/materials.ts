@@ -174,6 +174,7 @@ void main(){
     float rp = sin((vW.x * 0.9 + vW.z * 2.1) * 1.3 + t1.r * 9.0);
     n = normalize(n + vec3(0.10, 0.0, 0.22) * rp * flat_ * smoothstep(55.0, 12.0, dist));
     base *= 0.62 + 0.55 * t1.r + 0.28 * (t2.g - 0.5) + 0.05 * rp * flat_;
+    if (dist < 16.0) { vec2 t3; float nk = smoothstep(16.0, 5.0, dist); vec3 n3 = bump(vW, n, 0.83, 0.75, t3); n = normalize(mix(n, n3, nk)); base *= 1.0 + (t3.r + t3.g - 1.0) * 0.42 * nk; }
     // lichtgevende aderen in de diepte
     float vz = smoothstep(-168.0, -195.0, vW.y);
     if (vz > 0.0) {
@@ -199,7 +200,7 @@ void main(){
   vec3 lv = uLampP - vW; float ld = length(lv); lv /= ld;
   float cone = smoothstep(0.76, 0.975, dot(-lv, uLampD));
   float ndl = max(dot(n, lv) * 0.75 + 0.25, 0.0);
-  L += uLampC * ndl * (cone * 60.0 / (26.0 + ld * ld * 0.20) + 0.30 / (1.0 + ld * ld * 0.04));
+  L += uLampC * ndl * (cone * (0.3 + 0.7 * smoothstep(1.0, 11.0, ld)) * 60.0 / (26.0 + ld * ld * 0.20) + 0.30 / (1.0 + ld * ld * 0.04));
   for (int i = 0; i < ${PL}; i++) {
     vec3 pv = uPL[i].xyz - vW; float pd = length(pv); float r = uPL[i].w;
     float at = max(0.0, 1.0 - pd / r); at *= at;
@@ -216,7 +217,7 @@ void main(){
   float g = glow * uGlowMul * uGlow;
   g *= 1.0 + vReact * 1.6;
   g *= smoothstep(uDark.w * 0.45, uDark.w, distance(vW, uDark.xyz)) * 0.94 + 0.06;
-  if (uWave.w >= 0.0) { float wd = distance(vW, uWave.xyz); g *= 1.0 + 1.1 * smoothstep(uWave.w, uWave.w - 25.0, wd); c += vC * 2.5 * exp(-abs(wd - uWave.w) * 0.14) * step(vW.y, -280.0); }
+  if (uWave.w >= 0.0) { float wd = distance(vW, uWave.xyz); g *= 1.0 + 0.45 * smoothstep(uWave.w, uWave.w - 25.0, wd); c += vC * 2.5 * exp(-abs(wd - uWave.w) * 0.14) * step(vW.y, -280.0); }
   c += base * g * 1.75;
   c += uHi * (0.12 + fr * 1.6);
   float fog = fogAmt(dist);

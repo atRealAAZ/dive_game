@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MODELS, type Model } from './models';
+import { Mesher } from '../geo/mesher';
 import { SPECIES, type Species } from './species';
 import { mat, type UMat } from '../render/materials';
 import { clamp, damp, lerp, lookQuat, rng, smooth, TAU, v3 } from '../core/math';
@@ -8,6 +9,9 @@ import type { Flora } from '../world/flora';
 
 export interface Senses { pos: THREE.Vector3; vel: THREE.Vector3; noise: number; cam: THREE.Vector3; lamp: number; scare: THREE.Vector3 | null; scareR: number }
 const cache = new Map<string, Model>();
+const lowGeo = new Map<string, THREE.BufferGeometry>();
+/** Grovere versie van een schoolvis, voor op afstand. */
+const lowModel = (id: string) => { let g = lowGeo.get(id); if (!g) { Mesher.lod = 0.5; g = MODELS[id]().geo; Mesher.lod = 1; lowGeo.set(id, g); } return g; };
 export const model = (id: string) => { let m = cache.get(id); if (!m) cache.set(id, (m = MODELS[id]())); return m; };
 
 const T1 = v3(), T2 = v3(), T3 = v3(), Q1 = new THREE.Quaternion(), M1 = new THREE.Matrix4(), S1 = v3(), HIT: Hit = { d: 0, n: v3() };
@@ -17,7 +21,7 @@ export class Animal {
   pos = v3(); dir = v3(0, 0, 1); quat = new THREE.Quaternion(); home = v3(); goal = v3(); speed = 0; alarm = 0; phase = 0; hi = 0; out = 1;
   group = new THREE.Group(); mats: UMat[] = []; seed: number; timer = 0; near = 999; roll = 0; base = v3(); follow = 0; r: number;
   // school
-  inst?: THREE.InstancedMesh; mem?: { p: THREE.Vector3; v: THREE.Vector3; o: THREE.Vector3; q: THREE.Quaternion; s: number }[]; geoPhase?: THREE.InstancedBufferAttribute;
+  inst?: THREE.InstancedMesh; far?: THREE.InstancedMesh; mem?: { p: THREE.Vector3; v: THREE.Vector3; o: THREE.Vector3; q: THREE.Quaternion; s: number }[]; geoPhase?: THREE.InstancedBufferAttribute;
   constructor(public s: Species, h: THREE.Vector3, r: number, public w: Terrain, private rnd: () => number, n = 1) {
     this.home.copy(h); this.r = r; this.seed = rnd() * 100; this.pos.copy(h); const m = model(s.id);
     if (s.beh === 'school') {
@@ -25,6 +29,7 @@ export class Animal {
       const c = new Float32Array(n * 3).fill(1), ph = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const b = 0.85 + rnd() * 0.25; c.fill(b, i * 3, i * 3 + 3); ph[i * 2] = rnd() * TAU; ph[i * 2 + 1] = 0.85 + rnd() * 0.4; }
       g.setAttribute('aICol', new THREE.InstancedBufferAttribute(c, 3)); g.setAttribute('aIPh', new THREE.InstancedBufferAttribute(ph, 2));
       const mt = mat({ ...m.o, inst: true }); this.mats.push(mt); this.inst = new THREE.InstancedMesh(g, mt, n); this.inst.frustumCulled = false; this.group.add(this.inst);
+      const lg = new THREE.BufferGeometry(), lm = lowModel(s.id); for (const k in lm.attributes) lg.setAttribute(k, lm.attributes[k]); lg.setIndex(lm.index); lg.setAttribute('aICol', g.attributes.aICol); lg.setAttribute('aIPh', g.attributes.aIPh); this.far = new THREE.InstancedMesh(lg, mt, n); this.far.instanceMatrix = this.inst.instanceMatrix; this.far.frustumCulled = false; this.group.add(this.far);
       const sp = Math.cbrt(n) * 0.62; this.mem = Array.from({ length: n }, () => { const o = v3((rnd() - 0.5) * 2, (rnd() - 0.5) * 1.1, (rnd() - 0.5) * 2.8).multiplyScalar(sp); return { p: h.clone().add(o), v: v3(0, 0, 1), o, q: new THREE.Quaternion(), s: s.scale * (0.8 + rnd() * 0.4) }; });
     } else {
       for (const [g, o] of [[m.geo, m.o], [m.jelly, m.jo]] as const) if (g && o) { const mt = mat(o); this.mats.push(mt); const x = new THREE.Mesh(g, mt); x.frustumCulled = false; if (o.jelly) x.renderOrder = 3; this.group.add(x); }
@@ -47,7 +52,7 @@ export class Animal {
   steer(to: THREE.Vector3, sp: number, turn: number, dt: number, margin = 2.4) {
     const d = T1.copy(to).sub(this.pos); const L = d.length() || 1; d.multiplyScalar(1 / L);
     const ahead = T2.copy(this.pos).addScaledVector(this.dir, 1.2 + margin * 0.8); this.w.query(ahead, HIT);
-    if (HIT.d < margin) d.addScaledVector(HIT.n, ((margin - HIT.d) / margin) * 2.2);
+    const m = Math.min(margin, 3.2); if (HIT.d < m) d.addScaledVector(HIT.n, ((m - HIT.d) / m) * 2.2); // het afstandsveld reikt ruim 3,3 m
     d.y = clamp(d.y, -0.75, 0.75); d.normalize();
     if (d.dot(this.dir) < -0.95) d.x += 0.3;
     const ox = this.dir.x, oz = this.dir.z; this.dir.lerp(d, damp(turn, dt)).normalize();
@@ -79,7 +84,7 @@ export class Animal {
       if (P.distanceTo(this.goal) < 1.2 || (this.timer -= dt) < 0) { this.pick(); this.goal.y = P.y; this.timer = 9 + this.rnd() * 8; } T1.copy(this.goal).sub(P).setY(0).normalize(); this.dir.lerp(T1, damp(0.9, dt)).normalize(); const go = Math.sin(t * 0.7 + this.seed) > -0.2 ? 1 : 0; P.addScaledVector(this.dir, s.speed * go * dt);
       const y = this.w.ground(P.x, P.y + 1.4, P.z) + 0.12; P.y += (y - P.y) * damp(6, dt); this.w.query(P, HIT); lookQuat(T3.copy(this.dir).addScaledVector(HIT.n, -this.dir.dot(HIT.n)).normalize(), Q1, HIT.n.y > 0.4 ? HIT.n : v3(0, 1, 0)); this.quat.slerp(Q1, damp(4, dt)); ps = go * 5;
     } else if (b === 'vertical') {
-      if (P.distanceTo(this.goal) < 2.5 || (this.timer -= dt) < 0) { this.pick(); this.timer = 26; } T1.copy(this.goal).sub(P); P.addScaledVector(T1.normalize(), dt * (flee ? 4 : s.speed)); this.w.query(P, HIT); if (HIT.d < 4) P.addScaledVector(HIT.n, (4 - HIT.d) * dt * 2); T3.set(Math.sin(t * 0.13 + this.seed) * 0.35, flee ? 0.5 : 1, Math.cos(t * 0.11) * 0.35).normalize(); lookQuat(T3, Q1, T1.set(Math.sin(t * 0.07), 0, Math.cos(t * 0.07))); this.quat.slerp(Q1, damp(0.8, dt)); ps = flee ? 1.6 : 0.55;
+      if (P.distanceTo(this.goal) < 2.5 || (this.timer -= dt) < 0) { this.pick(); this.timer = 26; } T1.copy(this.goal).sub(P); P.addScaledVector(T1.normalize(), dt * (flee ? 4 : s.speed)); this.w.query(P, HIT); if (HIT.d < 3.2) P.addScaledVector(HIT.n, (3.2 - HIT.d) * dt * 3); T3.set(Math.sin(t * 0.13 + this.seed) * 0.35, flee ? 0.5 : 1, Math.cos(t * 0.11) * 0.35).normalize(); lookQuat(T3, Q1, T1.set(Math.sin(t * 0.07), 0, Math.cos(t * 0.07))); this.quat.slerp(Q1, damp(0.8, dt)); ps = flee ? 1.6 : 0.55;
     } else {
       // drift, curious, lurk
       const cur = b === 'curious' && !flee; this.follow += ((cur && d < 26 ? 1 : 0) - this.follow) * damp(0.5, dt);
@@ -97,7 +102,7 @@ export class Animal {
     for (const m of this.mats) { m.uniforms.uPhase.value = this.phase; }
   }
   private school(dt: number, t: number, e: Senses, flee: boolean, threat: THREE.Vector3) {
-    const I = this.inst!, A = this.alarm; const k = damp(flee ? 3.5 : 1.9, dt);
+    const I = this.inst!, A = this.alarm; I.visible = this.near < 26; this.far!.visible = !I.visible; const k = damp(flee ? 3.5 : 1.9, dt);
     this.mem!.forEach((m, i) => {
       const w = 1 + 0.35 * Math.sin(t * 0.5 + i) + A * 1.5; T1.copy(m.o); T1.applyQuaternion(this.quat).multiplyScalar(w); T1.x += Math.sin(t * 0.7 + i * 1.7) * 0.5; T1.y += Math.sin(t * 0.9 + i * 2.3) * 0.4; T1.z += Math.cos(t * 0.6 + i * 1.3) * 0.5;
       T1.add(this.pos).sub(m.p); T1.multiplyScalar(1.15); const l = T1.length(), mx = this.s.speed * (flee ? 3.4 : 1.7) + 0.4; if (l > mx) T1.multiplyScalar(mx / l);

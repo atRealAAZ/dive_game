@@ -33,7 +33,7 @@ export class Game {
   shark!: Shark; squid!: Squid; colossus!: Colossus; private ctx!: Ctx;
   pressure = 0; hurt = 0; private hurtAt = 0; danger = 0; private faint = 0; private fade = 0; private fadeT = 1; private strain = 0;
   prog: Record<string, number> = {}; watching: Animal | null = null; private tickAt = 0; private calmFor = 0;
-  private wake = 0; private wakeI = -1; private idle = 0; private wispT = 0; private wisp: { p: THREE.Vector3; path: THREE.Vector3[]; i: number; life: number } | null = null; goalName = ''; nodes = NODES; nav = { nearest, route };
+  private wake = 0; private wk = 0; private wakeI = -1; private idle = 0; private wispT = 0; private wisp: { p: THREE.Vector3; path: THREE.Vector3[]; i: number; life: number } | null = null; goalName = ''; nodes = NODES; nav = { nearest, route };
   private q = 0; private qCap = 0; private frames: number[] = []; private last = 0; private lastTick = 0; private good = 0; stats = { fps: 0, calls: 0, tris: 0, ms: 0 }; overlay = false; debug = new URLSearchParams(location.search).has('debug'); god = false; auto = true;
   private lampHint = 0; private moved = 0; private titleT = 0; private near8: { pos: THREE.Vector3; color: THREE.Color; r: number; k: number }[] = []; private seen: Set<string> = new Set();
 
@@ -74,7 +74,7 @@ export class Game {
   spotOf(id: string) { return this.st.rests.find((r) => r.id === id)?.spawn ?? this.st.shrines.find((h) => h.id === id)?.standing ?? START; }
   spawn(id: string) {
     const p = this.spotOf(id).clone(); let yaw = Math.PI; if (id !== 'start') { const g = this.goal(), path = g ? route(nearest(p, (n) => this.w.visible(p, n, 0.4)), g.node) : []; const n = path.map((k) => NODES[k]).find((k) => k.distanceTo(p) > 9); if (n) yaw = Math.atan2(n.x - p.x, n.z - p.z); }
-    this.p.teleport(p, yaw); this.pressure = this.hurt = 0; this.fade = 0; this.fadeT = 1; this.shark?.rest(60); this.squid?.rest(60); if (this.colossus.state !== 'patrol' || this.colossus.pos.distanceTo(p) < 60) { let b = Colossus.PATH[0]; for (const q of Colossus.PATH) if (q.distanceTo(p) > b.distanceTo(p)) b = q; this.colossus.reset(b, v3(-1, 0, 0)); } this.colossus.timer = 25; for (const c of this.motes.companions) c.p.copy(p); for (const h of this.st.shrines) h.awake = h.target;
+    this.p.teleport(p, yaw); this.wake = this.wk = 0; this.wakeI = -1; this.pressure = this.hurt = 0; this.fade = 0; this.fadeT = 1; this.shark?.rest(60); this.squid?.rest(60); if (this.colossus.state !== 'patrol' || this.colossus.pos.distanceTo(p) < 60) { let b = Colossus.PATH[0]; for (const q of Colossus.PATH) if (q.distanceTo(p) > b.distanceTo(p)) b = q; this.colossus.reset(b, v3(-1, 0, 0)); } this.colossus.timer = 25; for (const c of this.motes.companions) c.p.copy(p); for (const h of this.st.shrines) h.awake = h.target;
   }
 
   // ---- schermen ----
@@ -105,21 +105,30 @@ export class Game {
     if (this.wake > 0) { this.wake -= dt; p.control = 0.15; const h = this.st.shrines[this.wakeI]; p.vel.lerp(h.standing.clone().add(v3(0, 0.6, 0)).sub(p.pos).multiplyScalar(0.6).clampLength(0, 2), damp(2, dt)); if (this.wake <= 0) { p.control = 1; this.wakeI = -1; } } else if (this.faint <= 0 && !E.on) p.control = 1;
     if (this.faint > 0) p.control = 0; if (E.on) E.pre(dt); this.current(dt);
     if (inp && inp.hit('KeyF')) { p.lamp = !p.lamp; this.audio.click(p.lamp); this.lampHint = -1; if (!this.save.hints.includes('lamp')) this.save.hints.push('lamp'); }
-    const fear = this.danger; p.breathRate = 1 + this.strain * 1.7 + fear * 0.6; p.update(dt, inp, this.strain); if (E.on) E.post(dt);
+    const fear = this.danger; p.breathRate = 1 + this.strain * 1.7 + fear * 0.6; p.update(dt, inp, this.strain); if (E.on) E.post(dt); else this.wakeCam(dt);
     if (playing && !E.on) { this.press(dt); this.guide(dt); this.discover(dt); this.places(dt); this.teach(dt, inp!); }
     // bedreigingen
     const th = this.active(), scare = th && th.danger > 0.12 ? th.pos : null; const c = this.ctx; c.safe = this.safe() || this.wake > 0 || this.faint > 0; const run = playing && !E.on;
     if (run) { this.shark.update(dt, c, y < -56 && y > -162 && p.pos.z > -440 && this.save.shrines >= 1); this.squid.update(dt, c, y < -166 && y > -288); } this.colossus.update(dt, c, (y < -296 && p.pos.z < -820) || (E.on && E.t < 27));
-    if (run) for (const [q, who] of [[this.shark, 'shark'], [this.squid, 'squid']] as const) if (q.state === 'leave' && q.met) this.met(who);
+    if (run) for (const [q, who] of [[this.shark, 'shark'], [this.squid, 'squid']] as const) { if (q.group.visible && !q.seen && q.pos.distanceTo(p.pos) < 32 && this.w.visible(p.cam.position, q.pos, 0.2)) q.seen = true; if (q.state === 'leave' && q.seen) this.met(who); }
     const dg = E.on ? 0 : Math.max(this.shark.danger, this.squid.danger, this.colossus.danger); this.danger += (dg - this.danger) * damp(2, dt); this.env.darken += (this.danger * 0.8 - this.env.darken) * damp(1.2, dt);
     const s: Senses = { pos: p.pos, vel: p.vel, noise: p.noise, cam: p.cam.position, lamp: p.lampK, scare, scareR: 30 }; this.fauna.update(dt, this.t, s); this.watchGlow(dt);
-    // sfeer
+    // sfeer: als de Slaper inademt, stroomt al het licht naar zijn bek
+    if ((this.colossus.state === 'aim' || this.colossus.state === 'charge') && this.colossus.group.visible) for (let k = 0; k < 2; k++) if (Math.random() < dt * 40) this.motes.add(p.pos.clone().add(v3((Math.random() - 0.5) * 22, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 22)), new THREE.Color([0x9ff0ff, 0xffc0e8, 0xffe0a0][Math.floor(Math.random() * 3)]), { to: this.colossus.pos, pull: 1.6, life: 5, s: 0.2, k: 0.8 });
     if (y < -225 && Math.abs(p.pos.x + 95) < 90 && p.pos.z < -600) for (const v of VENTS) if (Math.random() < dt * 9) { this.motes.add(v, new THREE.Color(0xff7a30), { v: v3((Math.random() - 0.5) * 0.8, 2 + Math.random() * 2.5, (Math.random() - 0.5) * 0.8), life: 3, s: 0.12 + Math.random() * 0.2, spread: 0.7, k: 0.5 }); if (Math.random() < 0.3) this.env.bubbles.emit(v.x, v.y, v.z, 0.12, 0.6, 0, 1.6, 0); }
     this.st.update(dt, this.t, p.pos, this.save.shrines, this.st.heart.k); this.motes.companionK = E.on ? 1.4 : lerp(1, 0.35, this.danger); this.motes.update(dt, this.t, p.pos, p.vel, this.px());
     this.audio.update(dt, p.cam.position.y > 0 ? -1 : y, this.danger, this.strain, clamp(p.vel.length() / 9), p.cam.position.y < 0);
     // beeld
     const u = this.post.u; u.uBeat.value = this.audio.beatPulse; u.uPress.value += (clamp(this.pressure * 0.95 + this.danger * 0.05) - u.uPress.value) * damp(3, dt); u.uHurt.value += (clamp(this.hurt) - u.uHurt.value) * damp(6, dt); if (!E.on) { this.fade += (this.fadeT - this.fade) * damp(this.fadeT ? 1.5 : 2.6, dt); u.uFade.value = this.fade > 0.985 ? 1 : this.fade; }
   }
+  /** Bij het ontwaken kijkt de camera heel even van opzij mee. */
+  private wakeCam(dt: number) {
+    const on = this.wake > 0.9 ? 1 : 0; this.wk += (on - this.wk) * damp(on ? 1.5 : 2.2, dt); if (this.wk < 0.004 || this.wakeI < 0 && this.wk < 0.01) return; const h = this.st.shrines[this.save.shrines - 1]; if (!h) return;
+    const c = this.p.cam, look = h.pos.clone().add(v3(0, 4.4, -2)), a = 0.62 + Math.sin(this.t * 0.12) * 0.08, to = h.pos.clone().add(v3(Math.sin(a) * 17, 5.2, 4 + Math.cos(a) * 15)); this.clip(look, to, 0.6);
+    const k = this.wk * this.wk * (3 - 2 * this.wk), q0 = c.quaternion.clone(); c.position.lerp(to, k); c.lookAt(look); c.quaternion.copy(q0.slerp(c.quaternion.clone(), k)); c.updateMatrixWorld(); this.p.diver.root.visible = true;
+  }
+  /** Schuift een camerapunt naar het onderwerp toe tot er geen rots meer tussen zit. */
+  clip(from: THREE.Vector3, to: THREE.Vector3, r = 0.8) { const d = to.clone().sub(from), l = d.length(); d.multiplyScalar(1 / l); const f = this.w.trace(from, d, l, r); if (f < l) to.copy(from).addScaledVector(d, Math.max(f, 2)); }
   active() { let b = null as Shark | Squid | Colossus | null; for (const q of [this.shark, this.squid, this.colossus]) if (q.group.visible && q.danger > (b?.danger ?? 0.02)) b = q; return b; }
   safe() { const P = this.p.pos; for (const r of this.st.rests) if (r.on && r.pos.distanceTo(P) < 13) return true; for (const h of this.st.shrines) if (h.pos.distanceTo(P) < 17) return true; return this.st.heart.pos.distanceTo(P) < 26 && this.found(3) >= HEART_NEED; }
   /** Zachte stroming aan de randen van de wereld. */
@@ -146,13 +155,13 @@ export class Game {
     if (this.save.species.includes(id)) return; const s = byId[id]; this.save.species.push(id); this.count(); this.audio.discover(SPECIES.indexOf(s), !!s.rare, s.zone); const c = new THREE.Color(s.color); this.motes.burst(at, c, s.rare ? 60 : 34, 4.2, 2.6, 0.22); this.motes.companion(id, s.color, at); this.idle = 0; this.wisp = null; this.ui.sel = id; writeSave(this.save); this.hint('log', '<b>Tab</b> logboek', 6);
   }
   /** Gloed op het dier dat je aankijkt; loopt op met je geduld. */
-  private watchGlow(dt: number) { for (const a of this.fauna.all) { if (a.near > 80) continue; const on = a === this.watching && this.mode === 'play', T = on ? 0.10 + (this.prog[a.s.id] ?? 0) * 0.55 : 0; a.hi += (T - a.hi) * damp(on ? 4 : 1.6, dt); for (const m of a.mats) (m.uniforms.uHi.value as THREE.Color).set(a.s.color).multiplyScalar(a.hi < 0.004 ? 0 : a.hi); } }
+  private watchGlow(dt: number) { for (const a of this.fauna.all) { if (a.near > 80) continue; const on = a === this.watching && this.mode === 'play', T = on ? 0.16 + (this.prog[a.s.id] ?? 0) * 0.75 : 0; a.hi += (T - a.hi) * damp(on ? 4 : 1.6, dt); for (const m of a.mats) (m.uniforms.uHi.value as THREE.Color).set(a.s.color).multiplyScalar(a.hi < 0.004 ? 0 : a.hi * [1, 0.7, 0.2, 0.13][a.s.zone]); } }
 
   /** Rustpunten, heiligdommen, lampen van eerdere duikers en het hart. */
   private places(dt: number) {
     const P = this.p.pos, S = this.save; void dt; if (this.faint > 0) return;
     for (const r of this.st.rests) if (r.pos.distanceTo(P) < 8 && r.pos.y > LIMIT[S.shrines] - 1) { if (!r.on) { r.on = true; S.rests.push(r.id); this.audio.rest(); this.motes.burst(r.pos.clone().add(v3(0, 2, 0)), new THREE.Color(0xffc887), 30, 3); this.idle = Math.min(this.idle, 8); } if (S.checkpoint !== r.id) { S.checkpoint = r.id; writeSave(S); } }
-    this.st.shrines.forEach((h, i) => { const d = h.pos.distanceTo(P); if (d < 15 && S.shrines > i && S.checkpoint !== h.id) { S.checkpoint = h.id; writeSave(S); } if (d < 11.5 && S.shrines === i && h.count >= h.need && this.wake <= 0) this.awaken(i); });
+    this.st.shrines.forEach((h, i) => { const d = h.pos.distanceTo(P); if (d < 15 && S.shrines > i && S.checkpoint !== h.id) { S.checkpoint = h.id; writeSave(S); } if (d < 14.5 && S.shrines === i && h.count >= h.need && this.wake <= 0) this.awaken(i); });
     for (const r of this.st.relics) if (!r.found && r.pos.distanceTo(P) < 4.2) { r.found = true; S.relics.push(r.id); this.audio.relic(this.st.relics.indexOf(r)); this.motes.burst(r.pos, r.color, 60, 4, 3.4, 0.24); writeSave(S); }
     const H = this.st.heart; if (!S.ended && S.shrines === 3 && this.found(3) >= HEART_NEED && H.pos.distanceTo(P) < 17 && !this.ending.on) { this.ending.start(); }
   }
@@ -179,11 +188,11 @@ export class Game {
   draw() {
     const p = this.p; if (this.mode === 'log') { this.album.frame(0.016, this.t, innerWidth / innerHeight); const u = this.post.u, k = [u.uPress.value, u.uHurt.value, u.uFade.value, u.uExp.value]; u.uPress.value = u.uHurt.value = 0; u.uFade.value = 1; u.uExp.value = 1; this.post.render(this.album.scene, this.album.cam); [u.uPress.value, u.uHurt.value, u.uFade.value, u.uExp.value] = k; return; }
     if (this.env.group.parent !== this.scene) this.scene.add(this.env.group); const cam = p.cam; if (cam.aspect !== innerWidth / innerHeight) { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
-    this.w.cull(cam.position, this.env.far); this.flora.cull(cam.position, this.env.far); G.uPlayer.value.copy(p.pos);
+    this.w.cull(cam.position, this.env.far); this.flora.cull(cam.position, this.env.far, [1, 1, 0.85, 0.7][QUALITY[this.q].p]); G.uPlayer.value.copy(p.pos);
     const jit = this.squid.danger > 0.5 ? 0.75 + 0.25 * Math.sin(this.t * 31) * Math.sin(this.t * 17) : 1; G.uLampC.value.set(0xffe2b0).multiplyScalar(p.lampK * 5 * jit); const l = p.look(); G.uLampD.value.copy(l); G.uLampP.value.copy(p.pos).addScaledVector(l, 0.8);
     const gl = this.st.glows, P = p.pos; if (this.near8.length !== gl.length) this.near8 = gl.slice(); this.near8.sort((a, b) => a.pos.distanceToSquared(P) - b.pos.distanceToSquared(P)); for (let i = 0; i < PL; i++) { const g = this.near8[i]; let k = g.k; if (i === PL - 1) k *= smooth(g.r * 2.2, g.r, g.pos.distanceTo(P)); G.uPL.value[i].set(g.pos.x, g.pos.y, g.pos.z, g.r); G.uPLc.value[i].copy(g.color).multiplyScalar(k); }
     if (this.colossus.light > 0.05 && this.colossus.group.visible) { const c = this.colossus.pos; G.uPL.value[PL - 1].set(c.x, c.y + 3, c.z, 46); G.uPLc.value[PL - 1].setRGB(0.6, 0.85, 1).multiplyScalar(1.1 * this.colossus.light); }
-    this.post.u.uExp.value = this.env.exposure; this.post.u.uTime.value = this.t; const s = this.post.render(this.scene, cam); this.stats.calls = s.calls; this.stats.tris = s.tris;
+    this.post.u.uExp.value = this.env.exposure * (1 - 0.72 * this.env.dawn.value); this.post.u.uBloom.value = 0.9 - 0.45 * this.env.dawn.value; this.post.u.uTime.value = this.t; const s = this.post.render(this.scene, cam); this.stats.calls = s.calls; this.stats.tris = s.tris;
   }
   private titleCam(dt: number) { this.titleT += dt; const c = this.p.cam, a = 2.5 + Math.sin(this.titleT * 0.05) * 0.35, P = this.p.pos; c.position.set(P.x + Math.sin(a) * 8.5, P.y - 1.3 + Math.sin(this.titleT * 0.11) * 0.4, P.z + Math.cos(a) * 8.5); const s = this.w.dist(c.position); if (s < 1) c.position.lerp(P, 0.4); c.lookAt(P.x, P.y + 0.7, P.z); c.updateMatrixWorld(); }
 
