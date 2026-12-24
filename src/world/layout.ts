@@ -39,9 +39,9 @@ export const C = {
 
 /** Heiligdommen: xz-plaats plus kijkrichting; de hoogte volgt uit de bodem. */
 export const SHRINES = [
-  { id: 'h1', x: 0, z: -142, y: -30, need: 4, yaw: 0, color: 0xffc46b },
-  { id: 'h2', x: 14, z: -392, y: -120, need: 4, yaw: 0, color: 0x6fd6ff },
-  { id: 'h3', x: -5, z: -786, y: -262, need: 4, yaw: 0, color: 0xb58cff },
+  { id: 'h1', x: 0, z: -142, y: -30, need: 5, yaw: 0, color: 0xffc46b },
+  { id: 'h2', x: 14, z: -392, y: -120, need: 5, yaw: 0, color: 0x6fd6ff },
+  { id: 'h3', x: -5, z: -786, y: -262, need: 5, yaw: 0, color: 0xb58cff },
 ] as const;
 export const HEART_NEED = 3;
 
@@ -66,7 +66,7 @@ export const RELICS = [
 /** Navigatiegraaf voor het lichtspoor dat verdwaalde duikers helpt (en voor de testbot). */
 export const NAV: Record<string, [number, number, number]> = {
   start: [0, -8, 118], south: [6, -12, 70], coral: [8, -9, 18], kelpE: [-62, -14, -8], kelp: [-108, -20, -42],
-  hill: [48, -16, 62], hillmouth: [58, -22, 48], hillcave: [80, -25, 50], east: [92, -18, -20], arch: [38, -22, -78], s1: [0, -30, -122], edge: [6, -34, -172],
+  hill: [38, -13, 68], hillmouth: [58, -22, 59], hillcave: [80, -25, 50], east: [92, -14, -20], arch: [38, -22, -78], s1: [0, -30, -122], edge: [6, -27, -172],
   over: [6, -44, -196], ledge: [62, -54, -188], mid2: [0, -85, -250], wreckN: [70, -82, -240], wreck: [100, -84, -262], west2: [-92, -100, -290],
   cave2: [-134, -106, -300], pocket2: [-168, -106, -300], floorN: [0, -128, -300], s2: [14, -136, -374], mouth: [10, -143, -420],
   t0: [5, -165, -455], t0b: [-20, -186, -482], garden: [-30, -200, -515], pocketMouth: [-82, -196, -534], pocket3: [-112, -189, -545], t1: [-5, -208, -552], t1b: [35, -222, -588],
@@ -74,13 +74,15 @@ export const NAV: Record<string, [number, number, number]> = {
   s3w: [-50, -266, -762], whaleS: [70, -246, -690], t4: [55, -256, -718], s3e: [34, -263, -748], s3: [-5, -264, -768], t5: [-5, -284, -806], t5b: [-5, -318, -832],
   gate4: [0, -335, -866], fields: [0, -372, -930], ring: [70, -372, -985], forestW: [-90, -376, -960], cave4: [-172, -379, -1000], pocket4: [-206, -378, -1000],
   temple: [0, -374, -1030], terrace: [0, -388, -1062], heart: [0, -424, -1100],
+  // tussenpunten om bogen en ruïnes heen
+  w0: [71, -13, 15], w1: [35, -21, -67], w2: [53, -18, -60], w3: [14, -25, -105], w4: [-32, -22, -98], w5: [-24, -89, -260], w6: [7, -130, -346], w7: [-9, -272, -802], w8: [51, -373, -973], w9: [-20, -374, -940], w10: [19, -375, -1021],
 };
 export const EDGES: [string, string][] = [
-  ['start', 'south'], ['south', 'coral'], ['south', 'hill'], ['hill', 'hillmouth'], ['hillmouth', 'hillcave'], ['coral', 'kelpE'], ['kelpE', 'kelp'], ['hill', 'east'],
-  ['coral', 'arch'], ['east', 'arch'], ['arch', 's1'], ['kelp', 's1'], ['s1', 'edge'], ['edge', 'over'], ['over', 'ledge'], ['over', 'mid2'],
-  ['mid2', 'wreckN'], ['wreckN', 'wreck'], ['mid2', 'west2'], ['west2', 'cave2'], ['cave2', 'pocket2'], ['mid2', 'floorN'], ['west2', 'floorN'], ['floorN', 's2'],
+  ['start', 'south'], ['south', 'coral'], ['south', 'hill'], ['hill', 'hillmouth'], ['hillmouth', 'hillcave'], ['coral', 'kelpE'], ['kelpE', 'kelp'], ['hill', 'w0'], ['w0', 'east'],
+  ['coral', 'w1'], ['w1', 'arch'], ['east', 'w2'], ['w2', 'arch'], ['arch', 'w3'], ['w3', 's1'], ['kelp', 'w4'], ['w4', 's1'], ['s1', 'edge'], ['edge', 'over'], ['over', 'ledge'], ['over', 'mid2'],
+  ['mid2', 'wreckN'], ['wreckN', 'wreck'], ['mid2', 'w5'], ['w5', 'west2'], ['west2', 'cave2'], ['cave2', 'pocket2'], ['mid2', 'floorN'], ['west2', 'floorN'], ['floorN', 'w6'], ['w6', 's2'],
   ['s2', 'mouth'], ['mouth', 't0'], ['t0', 't0b'], ['t0b', 'garden'], ['garden', 'pocketMouth'], ['pocketMouth', 'pocket3'], ['garden', 't1'], ['t1', 't1b'], ['t1b', 'whale'],
   ['whale', 'whaleW'], ['whaleW', 't2'], ['t2', 'ventsE'], ['ventsE', 'vents'], ['vents', 'ventsS'], ['ventsS', 't3'], ['t3', 's3w'], ['s3w', 's3'],
-  ['whale', 'whaleS'], ['whaleS', 't4'], ['t4', 's3e'], ['s3e', 's3'], ['s3', 't5'], ['t5', 't5b'], ['t5b', 'gate4'], ['gate4', 'fields'],
-  ['fields', 'ring'], ['fields', 'forestW'], ['forestW', 'cave4'], ['cave4', 'pocket4'], ['fields', 'temple'], ['ring', 'temple'], ['temple', 'terrace'], ['terrace', 'heart'],
+  ['whale', 'whaleS'], ['whaleS', 't4'], ['t4', 's3e'], ['s3e', 's3'], ['s3', 'w7'], ['w7', 't5'], ['t5', 't5b'], ['t5b', 'gate4'], ['gate4', 'fields'],
+  ['fields', 'w8'], ['w8', 'ring'], ['fields', 'w9'], ['w9', 'forestW'], ['forestW', 'cave4'], ['cave4', 'pocket4'], ['fields', 'temple'], ['ring', 'w10'], ['w10', 'temple'], ['temple', 'terrace'], ['terrace', 'heart'],
 ];

@@ -45,6 +45,8 @@ function abyssFloor(x: number, z: number) {
   // processieweg naar het hart
   const road = smooth(26, 11, Math.abs(x + Math.sin(z * 0.02) * 3)) * smooth(-870, -900, z);
   h = lerp(h, -397, road * 0.9);
+  // geul naar de verborgen grot in de westwand
+  h = lerp(h, -386.5, smooth(22, 10, Math.abs(z + 1000)) * smooth(-138, -164, x));
   // amfitheater: brede treden naar het diepste punt
   const r = Math.hypot(x, z - C.pit.z);
   if (r < 74) {

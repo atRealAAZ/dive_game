@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { model } from './fauna';
+import { MODELS } from './models';
 import { Mesher, hex, mixRGB, type Paint } from '../geo/mesher';
 import { mat, G, type UMat } from '../render/materials';
 import { clamp, damp, lerp, lookQuat, noise3, smooth, TAU, v3 } from '../core/math';
@@ -103,7 +104,7 @@ export class Colossus extends Threat {
     for (const s of [1, -1]) m.grid(120, 4, (u, v, o) => { const z = -8 - u * (len - 10), q = clamp((z + len) / len), h = 5.0 * Math.pow(q, 0.8) * 0.9; o.set(0, s > 0 ? h * 0.9 + v * (2.4 + 0.8 * Math.sin(u * 60)) * Math.sin(Math.PI * clamp(u * 0.95 + 0.04)) : -h * 0.8 - v * 1.6 * Math.sin(Math.PI * clamp(u * 0.95 + 0.04)), z - v * 1.6); }, { paint: (_u, v) => [mixRGB(D, GL, v * v * 0.8), 0.02 + v * v * 0.7], bone: (u) => skin(0, zv(-8 - u * (len - 10))) });
     for (const s of [-1, 1]) for (const [y, l] of [[-0.6, 16], [0.4, 11]]) m.tube([v3(s * 2.2, y - 0.4, 1.6), v3(s * 5, y - 1.4, -2), v3(s * 6.4, y - 2.6, -l)], (v) => 0.16 * (1 - v * 0.8), { paint: GL, glow: 0.5, bone: (_u, v) => skin(0, zv(lerp(0, -l, v))) }, 5, 24);
     const root = new THREE.Bone(); for (let i = 0; i <= n; i++) { const b = new THREE.Bone(); b.position.set(0, i === n ? -1.0 : 0, i === n ? -9 : -i * SEG); this.bones.push(b); root.add(b); } this.group.add(root); this.group.updateMatrixWorld(true);
-    const mt = mat({ double: true, shiny: true, glow: 0.06 }); this.mats.push(mt); this.mesh = new THREE.SkinnedMesh(m.build(), mt); this.mesh.frustumCulled = false; this.group.add(this.mesh); this.mesh.bind(new THREE.Skeleton(this.bones), new THREE.Matrix4());
+    const mt = mat({ double: true, shiny: true, glow: 0.06 }), geo = m.build(); this.mats.push(mt); this.mesh = new THREE.SkinnedMesh(geo, mt); MODELS.slaper = () => ({ geo, o: { double: true, shiny: true }, size: 75 }); this.mesh.frustumCulled = false; this.group.add(this.mesh); this.mesh.bind(new THREE.Skeleton(this.bones), new THREE.Matrix4());
     this.reset();
   }
   reset(p = Colossus.PATH[4], d = v3(-1, 0, 0)) { this.pos.copy(p); this.dir.copy(d); this.wp = 5; this.hist = []; for (let i = 0; i < NB * SEG * 2 + 8; i++) this.hist.push(p.clone().addScaledVector(d, -i * 0.5)); this.go('patrol'); this.danger = 0; }

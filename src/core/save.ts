@@ -7,12 +7,13 @@ export interface SaveData {
   checkpoint: string;
   ended: boolean;
   time: number;             // speeltijd in seconden
+  rests: string[];           // rustpunten die al branden
   hints: string[];
 }
 export interface Settings { sens: number; invertY: boolean; volume: number }
 
 export const freshSave = (): SaveData => ({
-  species: [], relics: [], shrines: 0, checkpoint: 'start', ended: false, time: 0, hints: [],
+  species: [], relics: [], shrines: 0, checkpoint: 'start', ended: false, time: 0, rests: [], hints: [],
 });
 
 function read<T extends object>(key: string, base: T): T {
