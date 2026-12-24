@@ -35,9 +35,12 @@ npm run dev
 ## Hoe het werkt
 
 - **Ontdekken.** Zwem rustig naar een dier toe en blijf in de buurt. De gloed op het dier laat zien hoe ver je bent. Schuwe soorten vluchten als je haast maakt. Er zijn 23 soorten; vier daarvan zijn echt zeldzaam.
-- **Druk.** Dieper dan je pak aankan vernauwt het beeld, barst je masker en versnellen adem en hartslag. Net te diep houd je ruim twintig tellen vol, veel te diep ongeveer zes.
-- **Heiligdommen.** Vijf ontdekte soorten uit een zone wekken het heiligdom van die zone. Je pak kan dan een zone dieper, en dat zie je aan de lichtbanden en het langere lint.
+- **Kleine raadsels.** Vijftien soorten laten zich pas echt zien als je iets doet: stil hangen, meezwemmen, de lamp aan of juist uit, een rol maken, of op hun rug gaan liggen. De tip staat in het logboek, bij het silhouet.
+- **Druk.** Dieper dan je pak aankan vernauwt het beeld, barst je masker en versnellen adem en hartslag. Net te diep houd je ruim twintig tellen vol, veel te diep ongeveer zes. Je lint wijst dan naar het heiligdom dat je pak sterker maakt.
+- **Heiligdommen.** Vijf ontdekte soorten uit een zone wekken het heiligdom van die zone. Per soort gaat er een steen branden, met een lichtstraal die je van ver ziet. Je pak kan dan een zone dieper, en dat zie je aan de lichtbanden en het langere lint.
+- **Meeliften.** Manta's, de bultrug en de lantaarndrager nemen je mee als je rustig op hun rug gaat liggen. Stromingen (dunne lichte strepen in het water) brengen je snel verder. Sprint om los te laten.
 - **Gevaar.** De haai cirkelt en valt uit in een rechte lijn: sprint opzij. De reuzeninktvis komt op je lamp af: doe hem uit. In de afgrond zwemt iets kolossaals: lamp uit of dekking achter een ruïne.
+- **Het laatste.** Bij het hart op de bodem wacht iets wat je niet kunt bevechten. Ontwijk het, en geef het daarna wat het zoekt. Wie de game al had uitgespeeld, komt het alsnog tegen.
 - **Falen** bestaat niet. Je drijft terug naar het laatste rustpunt en houdt alles wat je ontdekte. Opslaan gaat vanzelf, in de browser.
 - **Verdwaald?** Na een halve minuut dwalen wijst een sliert oplichtend plankton de weg.
 
@@ -48,8 +51,11 @@ npm run dev
 - **Alles in code.** Modellen, texturen, animaties, muurschilderingen en geluid ontstaan bij het opstarten. De enige bibliotheek is Three.js.
 - **Verzamelde lichtjes.** Elke ontdekte soort geeft een lichtje dat met je meezwemt. Het is een woordloze teller, en het einde bouwt erop voort.
 - **Grote dieren in het logboek.** De haai, de reuzeninktvis en de Slaper krijgen een plek na een ontmoeting, maar tellen niet mee voor de heiligdommen.
+- **Het monster versla je niet, je stelt het gerust.** Het pakt licht omdat het bang is in het donker. Elke uitval kun je ontwijken door opzij te sprinten, of door stil te hangen met de lamp uit. Daarna is het even versuft en krijgt het zijn licht terug door het aan te kijken. Wat je teruggaf, blijft bewaard als je flauwvalt.
+- **Eén muziekthema.** Elke zone voegt een laag toe aan dezelfde melodie. Pas bij het slot hoor je haar helemaal.
+- **Eén schaduwkaart.** Boven volgt hij de zon, beneden de duiklamp. Planten werpen hun schaduw met een eenvoudiger model, en alleen in de buurt.
 - **Geen waarschuwing in beeld.** Gevaar kondigt zich aan met een lage toon, vluchtende vissen en donkerder water. Alleen bij de eerste keer verschijnt een korte toetshint.
-- **60 beelden per seconde.** Op een 120 Hz-scherm tekent de game elk tweede beeld, omdat een vast ritme rustiger oogt. Zakt de framerate, dan gaan resolutie, randverzachting en deeltjes in zes standen omlaag.
+- **60 beelden per seconde.** Op een 120 Hz-scherm tekent de game elk tweede beeld, omdat een vast ritme rustiger oogt. Zakt de framerate, dan gaan resolutie, randverzachting, schaduwen, lichtbundel en deeltjes in zes standen omlaag.
 
 ## Testmodus
 
@@ -58,7 +64,8 @@ Zet `?debug` achter het adres (`http://localhost:5173/?debug`, of `index.html?de
 | Toets | Effect |
 | --- | --- |
 | `1` t/m `4` | naar een zone, met het juiste pak |
-| `5` | naar het hart op de bodem, vlak voor het einde |
+| `5` | naar het hart op de bodem |
+| `6` | vlak voor het monster |
 | `N` | alle soorten van deze zone ontdekken |
 | `G` | onkwetsbaar aan of uit |
 | `T` | gevaar oproepen |
@@ -79,18 +86,24 @@ node tools/play.mjs /tmp/uit tools/test.mjs
 node tools/play.mjs /tmp/uit tools/full.mjs
 ```
 
-`test.mjs` controleert de regels (geheimen, rustpunten, druk, lichtspoor, opslag). `full.mjs` speelt van begin tot eind.
+| Script | Controleert |
+| --- | --- |
+| `test.mjs` | geheimen, rustpunten, druk, lichtspoor, automatische kwaliteit |
+| `wonders.mjs` | raadsels, meeliften, stromingen en de grote momenten |
+| `dover.mjs` | het monster: eerlijk, te winnen, netjes na flauwvallen of weggaan |
+| `pad.mjs` | gamepad, ook in de menu's |
+| `full.mjs` | de hele game, van begin tot eind |
 
 ## Indeling van de code
 
 | Map | Inhoud |
 | --- | --- |
 | `src/core` | wiskunde, invoer, opslag en geluid |
-| `src/render` | materialen, water en licht, schermeffecten, lichtdeeltjes |
+| `src/render` | materialen, water en licht, schaduwen, lampbundel, schermeffecten, lichtdeeltjes |
 | `src/geo` | het gereedschap waarmee alle modellen worden gebouwd |
-| `src/world` | indeling van de wereld, terrein, planten, bouwwerken, muurschilderingen, routes |
+| `src/world` | indeling van de wereld, terrein, planten, bouwwerken, muurschilderingen, routes, stromingen |
 | `src/player` | duiker, zwemgevoel en camera |
-| `src/creatures` | soortenlijst, modellen, gedrag en de drie bedreigingen |
-| `src/game` | spelregels, interface, logboek en slot |
+| `src/creatures` | soortenlijst, modellen, gedrag, de drie bedreigingen en het monster |
+| `src/game` | spelregels, interface, logboek, grote momenten, het gevecht en het slot |
 
 Wil je iets bijstellen? `src/world/layout.ts` bevat alle plekken, `src/creatures/species.ts` alle soorten, en bovenin `src/player/player.ts` staan de zwemsnelheden.

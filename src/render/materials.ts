@@ -272,7 +272,7 @@ void main(){
     float c = pow(max(0.0, 1.0 - abs(a - b) * 3.4), 7.0);
     sun *= 0.72 + c * 1.7 * uCaus * smoothstep(-75.0, -12.0, vW.y) * max(n.y, 0.0);
   }
-  vec3 amb = mix(uAmbDown, uAmbUp, n.y * 0.5 + 0.5) * ao * mix(0.55, 1.0, sky);
+  vec3 amb = mix(uAmbDown, uAmbUp, n.y * 0.5 + 0.5) * ao * mix(0.55, 1.0, sky) * mix(1.0, 0.72 + 0.28 * shd, uShK.x);
   vec3 L = uSunC * sun * ao + amb;
   // lamp
   vec3 lv = uLampP - vW; float ld = length(lv); lv /= ld;

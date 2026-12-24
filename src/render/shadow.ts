@@ -3,7 +3,7 @@ import { clamp, smooth, v3 } from '../core/math';
 import { G, type UMat } from './materials';
 
 const CAST = 1;                                   // laag voor alles wat een schaduw werpt
-const REACH = 38;                                 // halve breedte van het zonnevlak rond de duiker
+const REACH = 32;                                 // halve breedte van het zonnevlak rond de duiker
 
 /**
  * Eén schaduwkaart voor de hele game. Boven in het water kijkt hij mee met de zon,

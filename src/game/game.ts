@@ -243,15 +243,15 @@ export class Game {
     const gl = this.st.glows, P = p.pos; if (this.near8.length !== gl.length) this.near8 = gl.slice(); this.near8.sort((a, b) => a.pos.distanceToSquared(P) - b.pos.distanceToSquared(P)); for (let i = 0; i < PL; i++) { const g = this.near8[i]; let k = g.k; if (i === PL - 1) k *= smooth(g.r * 2.2, g.r, g.pos.distanceTo(P)); G.uPL.value[i].set(g.pos.x, g.pos.y, g.pos.z, g.r); G.uPLc.value[i].copy(g.color).multiplyScalar(k); }
     if (this.colossus.light > 0.05 && this.colossus.group.visible) { const c = this.colossus.pos; G.uPL.value[PL - 1].set(c.x, c.y + 3, c.z, 46); G.uPLc.value[PL - 1].setRGB(0.6, 0.85, 1).multiplyScalar(1.1 * this.colossus.light); }
     this.post.u.uExp.value = this.env.exposure * (1 - 0.72 * this.env.dawn.value); this.post.u.uBloom.value = 0.9 - 0.45 * this.env.dawn.value; this.post.u.uTime.value = this.t;
-    const Q = QUALITY[this.q], sh = this.shadows; sh.update(this.r, this.scene, p.pos, l, G.uLampP.value, p.lampK, Q.ev, (on) => this.flora.shadow(on, p.pos, 46)); this.beam.update(p.lampK * smooth(-60, -190, p.pos.y), Q.bm);
+    const Q = QUALITY[this.q], sh = this.shadows; sh.update(this.r, this.scene, p.pos, l, G.uLampP.value, p.lampK, Q.ev, (on) => this.flora.shadow(on, p.pos, 30)); this.beam.update(p.lampK * smooth(-60, -190, p.pos.y), Q.bm);
     const s = this.post.render(this.scene, cam); this.stats.calls = s.calls + sh.calls; this.stats.tris = s.tris + sh.tris;
   }
   private titleCam(dt: number) { this.titleT += dt; const c = this.p.cam, a = 2.5 + Math.sin(this.titleT * 0.05) * 0.35, P = this.p.pos; c.position.set(P.x + Math.sin(a) * 8.5, P.y - 1.3 + Math.sin(this.titleT * 0.11) * 0.4, P.z + Math.cos(a) * 8.5); const s = this.w.dist(c.position); if (s < 1) c.position.lerp(P, 0.4); c.lookAt(P.x, P.y + 0.7, P.z); c.updateMatrixWorld(); }
 
   /** Browserlus: maximaal 60 à 72 beelden per seconde, ook op een 120 Hz-scherm. */
   frame = (now: number) => {
-    if (this.auto) requestAnimationFrame(this.frame); if (now - this.last < 1000 / 60 - 4) return; const raw = now - this.last; this.last = now; const dt = Math.min(raw / 1000, 0.05); this.menuKeys();
-    if (this.mode === 'load') return; const t0 = performance.now(); this.input.update(dt, this.set.sens, this.set.invertY); this.tick(dt); this.input.endFrame(); this.draw(); this.stats.ms = lerp(this.stats.ms, performance.now() - t0, 0.05); this.stats.fps = lerp(this.stats.fps, 1000 / Math.max(raw, 1), 0.05); this.adapt(raw);
+    if (this.auto) requestAnimationFrame(this.frame); if (now - this.last < 1000 / 60 - 4) return; const raw = now - this.last; this.last = now; const dt = Math.min(raw / 1000, 0.05); this.input.update(dt, this.set.sens, this.set.invertY); this.menuKeys();
+    if (this.mode === 'load') return; const t0 = performance.now(); this.tick(dt); this.input.endFrame(); this.draw(); this.stats.ms = lerp(this.stats.ms, performance.now() - t0, 0.05); this.stats.fps = lerp(this.stats.fps, 1000 / Math.max(raw, 1), 0.05); this.adapt(raw);
     if (this.overlay && now - this.lastTick > 200) { this.lastTick = now; this.info(); }
   };
   tick(dt: number) {

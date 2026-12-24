@@ -1,0 +1,6 @@
+// Gamepad: zwemmen, kijken, lamp, pauze, logboek en hervatten, via de echte beeldlus.
+export default async ({ p, errors }) => {
+  const r = await p.evaluate(async () => { localStorage.clear(); const g = __game; g.reset(); g.play(); g.sim(90); g.auto = false; let on = [], ax = [0, 0, 0, 0], now = performance.now() + 1e6; navigator.getGamepads = () => [{ connected: true, axes: ax, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: on.includes(i), value: on.includes(i) ? 1 : 0 })) }]; const draw = g.draw; g.draw = () => {}; const run = (n) => { for (let i = 0; i < n; i++) g.frame((now += 16.7)); }, tap = (i) => { on = [i]; run(3); on = []; run(3); return g.mode; }; run(2);
+    const o = {}, p0 = g.p.pos.clone(), y0 = g.p.yaw, l0 = g.p.lamp; ax = [0, -1, 0.6, 0]; run(90); o.zwemt = g.p.pos.distanceTo(p0) > 2; o.draait = Math.abs(g.p.yaw - y0) > 0.3; ax = [0, 0, 0, 0]; run(5); tap(2); o.lamp = g.p.lamp !== l0; o.pauze = tap(9) === 'pause'; const d0 = g.p.cool; o.hervat = tap(0) === 'play'; o.geenSprint = g.p.cool <= d0; o.logboek = tap(8) === 'log'; o.sluit = tap(1) === 'play'; on = [0]; run(4); o.sprint = g.p.cool > 0; g.draw = draw; navigator.getGamepads = () => []; return o; });
+  for (const k in r) console.log(r[k] ? 'goed ' : 'FOUT ', k); if (Object.values(r).some((v) => !v)) errors.push('gamepad');
+};

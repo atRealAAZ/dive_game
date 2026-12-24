@@ -69,7 +69,7 @@ export class Input {
   hit(code: string) { return this.events.has(code); }
   /** Voor tests: doe alsof een toets is ingedrukt of losgelaten. */
   fake(code: string, down: boolean) { if (down) { this.keys.add(code); this.events.add(code); } else this.keys.delete(code); }
-  sprint = false;
+  sprint = false; private padHeld = false;
 
   update(dt: number, sens: number, invertY: boolean) {
     const k = this.keys;
@@ -98,7 +98,9 @@ export class Input {
     const b = (i: number) => !!g.buttons[i]?.pressed;
     const up = (g.buttons[7]?.value ?? 0) - (g.buttons[6]?.value ?? 0);
     if (Math.abs(up) > 0.1) this.moveY = up;
-    if (b(0) || b(5)) this.sprint = true;
+    // de A waarmee je een menu sluit, mag niet meteen een sprint worden
+    if (!this.active) this.padHeld = true; else if (!b(0)) this.padHeld = false;
+    if ((b(0) && !this.padHeld) || b(5)) this.sprint = true;
     const map: Record<number, string> = { 2: 'KeyF', 3: 'KeyF', 8: 'Tab', 9: 'Escape', 1: 'PadB', 0: 'PadA', 14: 'ArrowLeft', 15: 'ArrowRight' };
     for (const i in map) if (b(+i) && !this.padPrev[+i]) this.events.add(map[i]);
     this.padPrev = g.buttons.map((x) => x.pressed);

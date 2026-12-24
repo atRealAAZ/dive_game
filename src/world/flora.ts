@@ -7,6 +7,7 @@ import type { Terrain } from './terrain';
 type Kind = 'kelp' | 'grass' | 'branch' | 'brain' | 'fan' | 'table' | 'tubes' | 'anem' | 'pebble' | 'star' | 'whip' | 'gorg' | 'vase' | 'crin' | 'polyp' | 'cap' | 'worm' | 'thread' | 'crystal' | 'fern' | 'reed' | 'tree' | 'orbs' | 'dot';
 interface Def { g: THREE.BufferGeometry[]; o: MatOpts; far: number }
 
+const HEAVY = new Set(['branch', 'brain', 'tubes', 'fan']);
 const swayY = (h: number) => (p: THREE.Vector3) => clamp(p.y / h);
 const grad = (a: number, b: number, g0 = 0, g1 = 0): Paint => (_u, v) => [mixRGB(hex(a), hex(b), v), g0 + (g1 - g0) * v];
 
@@ -38,18 +39,18 @@ function models(): Record<Kind, Def> {
     }, 2) },
     grass: { far: 55, o: { sway: [0.32, 0.8, 0.7], double: true }, g: one((m, r) => tuft(m, r, 13, 1.3, 0.13, 0.75, grad(0x2f7a55, 0x9fcf6a, 0, 0.03)), 2) },
     branch: { far: 75, o: { sway: [0.05, 0.5, 0.12] }, g: one((m, r) => { for (let i = 0; i < 4; i++) { const a = i * 1.6 + r(); branch(m, r, v3(Math.cos(a) * 0.15, -0.1, Math.sin(a) * 0.15), v3(Math.cos(a) * 0.7, 1, Math.sin(a) * 0.7).normalize(), 0.55, 0.11, 2, 1.9, (_u, v) => [mixRGB(mul(hex(0xffffff), 0.45), hex(0xffffff), v), 0.05 * v]); } }, 3) },
-    brain: { far: 90, o: {}, g: one((m, r) => { const s = r() * 9; m.grid(26, 16, (u, v, o) => { const a = u * TAU, b = v * 1.75 - 0.18, e = 1 + 0.06 * Math.sin((a * 5 + Math.sin(b * 7 + s) * 2) * 2.2) + noise3(Math.cos(a) * 2 + s, b * 2, Math.sin(a) * 2) * 0.12; o.set(-Math.cos(a) * Math.cos(b) * e, Math.sin(b) * 0.78 * e, Math.sin(a) * Math.cos(b) * e); }, { paint: (u, v) => { const g = 0.5 + 0.5 * Math.sin((u * TAU * 5 + Math.sin((v * 1.75 - 0.18) * 7 + s) * 2) * 2.2); return [mul(hex(0xffffff), 0.5 + 0.5 * g)]; } }, true); }, 2) },
+    brain: { far: 90, o: {}, g: one((m, r) => { const s = r() * 9; m.grid(40, 18, (u, v, o) => { const a = u * TAU, b = v * 1.75 - 0.18, e = 1 + 0.06 * Math.sin((a * 5 + Math.sin(b * 7 + s) * 2) * 2.2) + noise3(Math.cos(a) * 2 + s, b * 2, Math.sin(a) * 2) * 0.12; o.set(-Math.cos(a) * Math.cos(b) * e, Math.sin(b) * 0.78 * e, Math.sin(a) * Math.cos(b) * e); }, { paint: (u, v) => { const g = 0.5 + 0.5 * Math.sin((u * TAU * 5 + Math.sin((v * 1.75 - 0.18) * 7 + s) * 2) * 2.2); return [mul(hex(0xffffff), 0.5 + 0.5 * g)]; } }, true); }, 2) },
     fan: { far: 95, o: { sway: [0.28, 0.4, 0.4], double: true }, g: one((m, r) => {
-      const rec = (x: number, y: number, a: number, l: number, w: number, d: number) => { const x2 = x + Math.sin(a) * l, y2 = y + Math.cos(a) * l, c = Math.sin(x2 * 1.4) * 0.12; m.grid(1, 2, (u, v, o) => o.set(x + (x2 - x) * v + (u - 0.5) * w * Math.cos(a), y + (y2 - y) * v - (u - 0.5) * w * Math.sin(a), c * v), { paint: [1, 1, 1], sway: swayY(3), glow: 0.04 }); if (d > 0) for (const s of [-1, 1, ...(r() > 0.4 ? [0.1] : [])]) rec(x2, y2, a + s * (0.35 + r() * 0.3), l * (0.72 + r() * 0.16), w * 0.72, d - 1); };
+      const rec = (x: number, y: number, a: number, l: number, w: number, d: number) => { const x2 = x + Math.sin(a) * l, y2 = y + Math.cos(a) * l, Z = (q: number, h: number) => Math.sin(q * 1.4) * 0.12 + Math.sin(h * 2.3 + q) * 0.07; if (d > 0 || Mesher.lod === 1) m.tube([v3(x, y, Z(x, y)), v3(x2, y2, Z(x2, y2))], (v) => w * (0.42 - 0.1 * v), { paint: [1, 1, 1], sway: swayY(3), glow: 0.04 }, 3, 1); if (d > 0) for (const s of [-1, 1, ...(r() > 0.4 ? [0.1] : [])]) rec(x2, y2, a + s * (0.35 + r() * 0.3), l * (0.72 + r() * 0.16), w * 0.72, d - 1); };
       rec(0, -0.1, 0, 0.55, 0.13, 5);
     }, 2) },
     table: { far: 95, o: {}, g: one((m, r) => { m.tube([v3(0, -0.2, 0), v3(0.05, 0.7, 0)], (v) => 0.26 - 0.08 * v, { paint: [0.45, 0.45, 0.45] }, 8, 3); const s = r() * 9; for (const [y, q] of [[0.7, 1.5], [1.05, 0.95]]) m.grid(22, 5, (u, v, o) => { const a = -u * TAU, e = q * (1 + noise2(Math.cos(a) * 1.5 + s, Math.sin(a) * 1.5 + y) * 0.35) * Math.sin(v * Math.PI * 0.5), t = v; o.set(Math.cos(a) * e, y + 0.18 * e * e / q - 0.02, Math.sin(a) * e); void t; }, { paint: (_u, v) => [mul([1, 1, 1], 0.55 + 0.45 * v), v > 0.9 ? 0.1 : 0] }, true); }, 2) },
-    tubes: { far: 75, o: { double: true }, g: one((m, r) => { for (let i = 0; i < 6; i++) { const a = r() * TAU, d = r() * 0.5, h = 0.7 + r() * 1.3, x = Math.cos(a) * d, z = Math.sin(a) * d, w = 0.13 + r() * 0.09; m.tube([v3(x, -0.1, z), v3(x * 1.4, h * 0.5, z * 1.4), v3(x * 1.7, h, z * 1.7)], (v) => w * (0.75 + 0.45 * v), { paint: (_u, v) => [mul([1, 1, 1], 0.45 + 0.55 * v), v > 0.93 ? 0.15 : 0.0] }, 9, 6); } }, 2) },
+    tubes: { far: 75, o: { double: true }, g: one((m, r) => { for (let i = 0; i < 6; i++) { const a = r() * TAU, d = r() * 0.5, h = 0.7 + r() * 1.3, x = Math.cos(a) * d, z = Math.sin(a) * d, w = 0.13 + r() * 0.09; m.tube([v3(x * 0.8, -0.6, z * 0.8), v3(x * 1.4, h * 0.5, z * 1.4), v3(x * 1.7, h, z * 1.7)], (v) => w * (0.75 + 0.45 * v), { paint: (_u, v) => [mul([1, 1, 1], 0.45 + 0.55 * v), v > 0.93 ? 0.15 : 0.0] }, 9, 6); } }, 2) },
     anem: { far: 55, o: { sway: [0.22, 1.4, 0.5] }, g: one((m, r) => { m.ball(0, 0.12, 0, [0.55, 0.3, 0.55], { paint: [0.6, 0.4, 0.45], sway: () => 0 }, 12, 6); for (let i = 0; i < 32; i++) { const a = i * 2.4, d = 0.108 * Math.sqrt(i), x = Math.cos(a) * d, z = Math.sin(a) * d, l = 0.75 + r() * 0.25; m.tube([v3(x, 0.25, z), v3(x * 1.35, 0.3 + l * 0.5, z * 1.35), v3(x * 1.7, 0.3 + l * (1 - d * 0.35), z * 1.7)], (v) => 0.045 * (v > 0.85 ? 1.25 : 1), { paint: (_u, v) => [v > 0.85 ? [1, 1, 1] : mul([1, 1, 1], 0.55 + 0.3 * v), v > 0.85 ? 0.25 : 0.02], sway: swayY(1.2) }, 4, 4); } }) },
     pebble: { far: 60, o: { stone: true }, g: one((m, r) => { const s = r() * 50; m.grid(9, 6, (u, v, o) => { const a = u * TAU, b = (v - 0.5) * Math.PI, e = 1 + noise3(Math.cos(a) + s, Math.sin(b) * 1.4, Math.sin(a) + s) * 0.5; o.set(-Math.cos(a) * Math.cos(b) * e, Math.sin(b) * 0.6 * e, Math.sin(a) * Math.cos(b) * e); }, { paint: [1, 1, 1] }, true); }, 3) },
     star: { far: 40, o: {}, g: one((m) => m.grid(20, 4, (u, v, o) => { const a = -u * TAU, e = v * (0.16 + 0.3 * Math.pow(0.5 + 0.5 * Math.cos(a * 5), 2)); o.set(Math.cos(a) * e, 0.07 * (1 - v * v), Math.sin(a) * e); }, { paint: (_u, v) => [mul([1, 1, 1], 0.7 + 0.3 * v)] }, true)) },
     whip: { far: 110, o: { sway: [0.5, 0.35, 0.8] }, g: one((m, r) => { for (let i = 0; i < 4; i++) { const h = 2.6 + r() * 3, a = r() * TAU, q = r() * 0.6; m.tube(Array.from({ length: 7 }, (_, k) => { const t = k / 6, s = t * t * 1.3; return v3(Math.cos(a + t * 3) * (q + s * 0.4), t * h, Math.sin(a + t * 3) * (q + s * 0.4)); }), (v) => 0.05 * (1 - v * 0.6), { paint: grad(0x8a4a5a, 0xf0b0a0, 0.02, 0.12), sway: swayY(5) }, 5, 16); } }, 2) },
-    gorg: { far: 120, o: { sway: [0.35, 0.3, 0.6], double: true }, g: one((m, r) => { const rec = (x: number, y: number, a: number, l: number, w: number, d: number) => { const x2 = x + Math.sin(a) * l, y2 = y + Math.cos(a) * l; m.grid(1, 2, (u, v, o) => o.set(x + (x2 - x) * v + (u - 0.5) * w * Math.cos(a), y + (y2 - y) * v - (u - 0.5) * w * Math.sin(a), Math.sin(x2) * 0.25 * v), { paint: mixRGB([0.4, 0.4, 0.5], [1, 1, 1], clamp(y2 / 6)), sway: swayY(6), glow: 0.05 + 0.1 * clamp(y2 / 6) }); if (d > 0) for (const s of [-1, 1]) rec(x2, y2, a + s * (0.22 + r() * 0.4), l * (0.74 + r() * 0.18), w * 0.7, d - 1); }; rec(0, -0.2, 0, 1.3, 0.22, 6); }, 2) },
+    gorg: { far: 120, o: { sway: [0.35, 0.3, 0.6], double: true }, g: one((m, r) => { const rec = (x: number, y: number, a: number, l: number, w: number, d: number) => { const x2 = x + Math.sin(a) * l, y2 = y + Math.cos(a) * l; const Z = (q: number, h: number) => Math.sin(q) * 0.25 + Math.sin(h * 1.3 + q) * 0.12; if (d > 0 || Mesher.lod === 1) m.tube([v3(x, y, Z(x, y)), v3(x2, y2, Z(x2, y2))], (v) => w * (0.42 - 0.1 * v), { paint: mixRGB([0.4, 0.4, 0.5], [1, 1, 1], clamp(y2 / 6)), sway: swayY(6), glow: 0.05 + 0.1 * clamp(y2 / 6) }, 3, 1); if (d > 0) for (const s of [-1, 1]) rec(x2, y2, a + s * (0.22 + r() * 0.4), l * (0.74 + r() * 0.18), w * 0.7, d - 1); }; rec(0, -0.2, 0, 1.3, 0.22, 6); }, 2) },
     vase: { far: 110, o: { double: true }, g: one((m, r) => { for (let i = 0; i < 3; i++) { const x = (r() - 0.5) * 1.4, z = (r() - 0.5) * 1.4, h = 1.4 + r() * 1.4; m.tube([v3(x, -0.1, z), v3(x, h * 0.5, z), v3(x * 1.2, h, z * 1.2)], (v) => 0.12 + 0.42 * Math.pow(v, 0.7) - 0.18 * smooth(0.7, 1, v), { paint: (u, v) => [mul([1, 1, 1], 0.55 + 0.45 * (Math.sin(u * 50) * Math.sin(v * 30) > 0 ? 1 : 0)), 0.06 + 0.1 * v] }, 14, 10); } }) },
     crin: { far: 70, o: { sway: [0.18, 1.1, 0.7], double: true }, g: one((m) => { for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, dx = Math.cos(a), dz = Math.sin(a); m.grid(1, 7, (u, v, o) => { const s = (u - 0.5) * 0.22 * Math.sin(v * 3.1 + 0.05), l = 1.1; o.set(dx * l * Math.sin(v * 1.9) * 0.9 - dz * s, l * (v * 0.9 + 0.3 * v * v), dz * l * Math.sin(v * 1.9) * 0.9 + dx * s); }, { paint: (_u, v) => [mul([1, 1, 1], 0.4 + 0.6 * (Math.floor(v * 7) % 2)), 0.05], sway: swayY(1.3) }); } }) },
     polyp: { far: 60, o: { sway: [0.16, 0.9, 0.5] }, g: one((m, r) => { for (let i = 0; i < 7; i++) { const a = r() * TAU, d = r() * 0.6, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.4 + r() * 1.1, e = v3(x * 1.4, h, z * 1.4); m.tube([v3(x, -0.05, z), v3(x * 1.1, h * 0.6, z * 1.1), e], (v) => 0.035 * (1 - v * 0.4), { paint: grad(0x24505a, 0x5a9a9a, 0, 0.2), sway: swayY(1.5) }, 3, 4); m.ball(e.x, e.y + 0.04, e.z, [0.09, 0.12, 0.09], { paint: [1, 1, 1], glow: 0.75, sway: () => clamp(h / 1.5) }, 7, 4); } }, 3) },
@@ -79,7 +80,7 @@ interface Item { k: Kind; v: number; m: THREE.Matrix4; c: RGB; p: number }
 
 export class Flora {
   group = new THREE.Group();
-  private sets: { mesh: THREE.InstancedMesh; low: THREE.InstancedMesh; near: number; far: number; c: THREE.Vector3; r: number }[] = [];
+  private sets: { k: string; cast: boolean; mesh: THREE.InstancedMesh; low: THREE.InstancedMesh; near: number; far: number; c: THREE.Vector3; r: number }[] = [];
   count = 0; anemones: THREE.Vector3[] = [];
 
   constructor(world: Terrain, clear: Clear[]) {
@@ -92,7 +93,7 @@ export class Flora {
       Q.setFromUnitVectors(Y, T).multiply(new THREE.Quaternion().setFromAxisAngle(Y, r() * TAU));
       const p = P.clone().addScaledVector(N, -sink * sc); p.x += (r() - 0.5) * 2 * jit * N.y; p.z += (r() - 0.5) * 2 * jit * N.y;
       const v = Math.floor(r() * defs[k].g.length), b = 0.85 + r() * 0.3;
-      const id = `${k}|${v}|${Math.floor(p.x / 72)}|${Math.floor(p.y / 90)}|${Math.floor(p.z / 72)}`;
+      const C = HEAVY.has(k) ? 38 : 72, id = `${k}|${v}|${Math.floor(p.x / C)}|${Math.floor(p.y / 90)}|${Math.floor(p.z / C)}`;   // zware soorten in kleinere vakken: dan is alleen vlakbij alles tot in detail
       let l = items.get(id); if (!l) items.set(id, (l = []));
       l.push({ k, v, m: new THREE.Matrix4().compose(p, Q, S.set(sc, sc, sc)), c: mul(c, b), p: r() * TAU });
       if (k === 'anem') this.anemones.push(p);
@@ -153,12 +154,12 @@ export class Flora {
       // zelfde planten met minder driehoeken voor verderop
       const ls = low[k].g[+v], lg = new THREE.BufferGeometry(); for (const n in ls.attributes) lg.setAttribute(n, ls.attributes[n]); lg.setIndex(ls.index); lg.setAttribute('aICol', g.attributes.aICol); lg.setAttribute('aIPh', g.attributes.aIPh);
       const lm = new THREE.InstancedMesh(lg, m, l.length); lm.instanceMatrix = im.instanceMatrix; lm.boundingSphere = im.boundingSphere; lm.matrixAutoUpdate = false; lm.visible = false; this.group.add(lm);
-      this.sets.push({ mesh: im, low: lm, near: k === 'cap' || k === 'fern' || k === 'tree' ? 22 : k === 'pebble' ? 15 : 7, far: d.far, c: im.boundingSphere!.center, r: im.boundingSphere!.radius }); this.count += l.length;
+      this.sets.push({ k, cast: !['grass', 'pebble', 'star', 'dot', 'thread', 'polyp'].includes(k), mesh: im, low: lm, near: k === 'cap' || k === 'fern' || k === 'tree' ? 22 : k === 'pebble' ? 15 : k === 'brain' || k === 'tubes' || k === 'vase' ? 11 : 7, far: d.far, c: im.boundingSphere!.center, r: im.boundingSphere!.radius }); this.count += l.length;
     }
   }
   /** Voor de schaduwkaart: alleen de eenvoudige planten, en alleen in de buurt. */
-  casters() { return this.sets.map((s) => s.low); }
-  shadow(on: boolean, p: THREE.Vector3, r: number) { for (const s of this.sets) { if (on) { this.keep.push(s.low.visible); s.low.visible = s.c.distanceTo(p) - s.r < r; } else s.low.visible = this.keep.shift()!; } }
+  casters() { return this.sets.filter((s) => s.cast).map((s) => s.low); }
+  shadow(on: boolean, p: THREE.Vector3, r: number) { for (const s of this.sets) { if (on) { this.keep.push(s.low.visible); s.low.visible = s.cast && s.c.distanceTo(p) - s.r < r; } else s.low.visible = this.keep.shift()!; } }
   private keep: boolean[] = [];
   cull(cam: THREE.Vector3, far: number, q = 1) { for (const s of this.sets) { const d = s.c.distanceTo(cam) - s.r, on = d < Math.min(far * 0.92, s.far * q), near = d < s.near * q; s.mesh.visible = on && near; s.low.visible = on && !near; } }
 }
