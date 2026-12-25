@@ -123,7 +123,13 @@ attribute vec3 aICol; attribute vec2 aIPh;
 attribute float aSway;
 uniform vec3 uSway;
 #endif
+#ifdef TEX
+attribute vec2 aUV; varying vec2 vUV;
+#endif
 void main(){
+  #ifdef TEX
+    vUV = aUV;
+  #endif
   vec3 transformed = position; vec3 objectNormal = normal;
   vC = color; vThin = step(5.0, aGlow); vG = mod(aGlow, 100.0) - 10.0 * vThin; vThin += floor(aGlow / 100.0) / 63.0; vReact = 0.0; vL = position;
   float ph = 0.0;
@@ -191,6 +197,9 @@ float shade(vec3 p, vec3 n){
   s += texture(uShMap, vec3(q.xy + vec2(r, r * 0.4), z)) + texture(uShMap, vec3(q.xy + vec2(-r * 0.4, r), z)) + texture(uShMap, vec3(q.xy + vec2(-r, -r * 0.4), z)) + texture(uShMap, vec3(q.xy + vec2(r * 0.4, -r), z));
   return mix(s / 6.0, 1.0, smoothstep(0.42, 0.5, m) * step(uShK.y, 0.0));
 }
+#ifdef TEX
+varying vec2 vUV; uniform sampler2D uMap, uNor, uMat; uniform vec3 uBand;
+#endif
 #ifdef ROCKY
 vec3 rock(vec3 p, vec3 n, float s, float k, out vec2 t){
   vec3 w = pow(abs(n), vec3(6.0)); w /= w.x + w.y + w.z; vec4 a = texture2D(uRock, p.zy * s), b = texture2D(uRock, p.xz * s), c = texture2D(uRock, p.xy * s);
@@ -218,6 +227,14 @@ void main(){
     vec4 hb = texture2D(uNoise, vL.zy * 0.42 + vL.x * 0.2), hc = texture2D(uNoise, vL.xz * 0.5); n = normalize(n + (vec3(0.0, hb.b, hb.a) - vec3(0.0, 0.5, 0.5)) * 0.9 + (vec3(hc.b, 0.0, hc.a) - vec3(0.5, 0.0, 0.5)) * 0.6);
   #endif
   float glint = 0.0; vec3 base = vC; float glow = vG; float ao = vAO.x, sky = vAO.y * uSky;
+  #ifdef TEX
+    // gebakken huid: kleur, reliëf, glans (r), gloeibiezen (g) en holtes (b)
+    vec3 tm = texture2D(uMat, vUV).rgb; base *= texture2D(uMap, vUV).rgb; ao *= tm.b; float cloth = (1.0 - smoothstep(0.38, 0.46, tm.r)) * (1.0 - smoothstep(2.0, 7.0, dist));
+    vec2 bmp = texture2D(uNor, vUV).xy * 2.0 - 1.0; float bz = sqrt(max(1.0 - dot(bmp, bmp), 0.05)); vec4 wv = texture2D(uNoise, vUV * 34.0); bmp += (wv.ba - 0.5) * 0.30 * cloth; base *= 1.0 + (wv.r - 0.5) * 0.30 * cloth;
+    vec3 e0 = dFdx(vW), e1 = dFdy(vW), p1 = cross(e1, n), p0 = cross(n, e0); vec2 u0 = dFdx(vUV), u1 = dFdy(vUV); vec3 tx = p1 * u0.x + p0 * u1.x, ty = p1 * u0.y + p0 * u1.y; float td = max(dot(tx, tx), dot(ty, ty));
+    if (td > 0.0) n = normalize((tx * bmp.x + ty * bmp.y) * inversesqrt(td) + n * bz);
+    vec3 bc = vL.z < -1.1 ? vec3(0.57, 0.33, 1.0) : vL.z < -0.13 ? vec3(0.12, 0.68, 1.0) : vec3(1.0, 0.52, 0.12); float bk = (vL.z < -1.1 ? uBand.z : vL.z < -0.13 ? uBand.y : uBand.x) * tm.g; base = mix(base, bc, min(1.0, bk * 2.0)); glow += bk;
+  #endif
   #ifdef ROCKY
     vec2 t1, t2;
     vec3 n0 = n;
@@ -295,6 +312,10 @@ void main(){
   float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   c += fr * (uFogUp * 0.30 * ao + uLampC * cone * 0.03) * (0.4 + base);
   if (glint > 0.0) { vec3 gh = normalize(uSunDir + v); c += (uSunC * dayl * sky * shd * pow(max(dot(n, gh), 0.0), 26.0) * 1.1 + uLampC * cone * pow(max(dot(n, normalize(lv + v)), 0.0), 22.0) * 5.0 / (12.0 + ld * ld * 0.4)) * glint; }
+  #ifdef TEX
+    { float ex = exp2(3.0 + 5.5 * tm.r), pw = tm.r * tm.r * (0.10 + ex * 0.006); vec3 h1 = normalize(uSunDir + v), h2 = normalize(lv + v);
+      c += uSunC * pow(max(dot(n, h1), 0.0), ex) * pw * 1.3 * dayl * sky * ao * mix(1.0, shd, uShK.x) + uLampC * pow(max(dot(n, h2), 0.0), ex) * pw * cone * 40.0 / (24.0 + ld * ld * 0.4) + waterCol(reflect(-v, n)) * (0.04 + 0.5 * fr) * tm.r * tm.r * ao; }
+  #endif
   #ifdef SHINY
     vec3 hv = normalize(uSunDir + v); c += uSunC * pow(max(dot(n, hv), 0.0), 60.0) * dayl * 0.28 * sky * mix(1.0, shd, uShK.x);
     vec3 hl = normalize(lv + v); c += uLampC * pow(max(dot(n, hl), 0.0), 30.0) * cone * 14.0 / (24.0 + ld * ld * 0.4);
@@ -331,7 +352,7 @@ void main(){
 
 export interface MatOpts {
   terrain?: boolean; stone?: boolean; inst?: boolean; swim?: [number, number, number, number]; pulse?: number;
-  sway?: [number, number, number]; double?: boolean; shiny?: boolean; jelly?: boolean; sky?: number; glow?: number; hollow?: boolean; own?: boolean; skin?: [number, number];
+  sway?: [number, number, number]; double?: boolean; shiny?: boolean; jelly?: boolean; sky?: number; glow?: number; hollow?: boolean; own?: boolean; skin?: [number, number]; tex?: THREE.Texture[];
 }
 export type UMat = THREE.ShaderMaterial & { uniforms: Record<string, THREE.IUniform> };
 
@@ -347,6 +368,7 @@ export function mat(o: MatOpts = {}): UMat {
   if (o.hollow) defines.HOLLOW = '';
   if (o.own) defines.OWN = '';
   if (o.skin) defines.SKIN = '';
+  if (o.tex) defines.TEX = '';
   if (o.jelly) { defines.JELLY = ''; defines.DOUBLE = ''; }
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines,
@@ -355,7 +377,7 @@ export function mat(o: MatOpts = {}): UMat {
       ...G,
       uPhase: { value: 0 }, uSwim: { value: new THREE.Vector4(...(o.swim ?? [0, 0, 0, 0])) }, uPulse: { value: o.pulse ?? 0 }, uSpread: { value: 0 },
       uSway: { value: new THREE.Vector3(...(o.sway ?? [0, 0, 0])) },
-      uHi: { value: new THREE.Color(0, 0, 0) }, uGlowMul: { value: o.glow ?? 1 }, uSky: { value: o.sky ?? 1 }, uAlpha: { value: 1 }, uDis: { value: 0 }, uSkin: { value: new THREE.Vector2(...(o.skin ?? [1, 0])) },
+      uHi: { value: new THREE.Color(0, 0, 0) }, uGlowMul: { value: o.glow ?? 1 }, uSky: { value: o.sky ?? 1 }, uAlpha: { value: 1 }, uDis: { value: 0 }, uSkin: { value: new THREE.Vector2(...(o.skin ?? [1, 0])) }, ...(o.tex ? { uMap: { value: o.tex[0] }, uNor: { value: o.tex[1] }, uMat: { value: o.tex[2] }, uBand: { value: new THREE.Vector3() } } : {}),
     },
   });
   if (o.jelly) {

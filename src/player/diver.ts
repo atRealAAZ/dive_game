@@ -11,6 +11,7 @@ const B: [string, number, number[]][] = [
   ['thighL', 0, [0.1, 0, -0.14]], ['shinL', 8, [0.115, 0.005, -0.58]], ['footL', 9, [0.12, 0, -1.0]], ['finL', 10, [0.125, 0, -1.32]], ['tipL', 11, [0.13, 0, -1.58]],
   ['thighR', 0, [-0.1, 0, -0.14]], ['shinR', 13, [-0.115, 0.005, -0.58]], ['footR', 14, [-0.12, 0, -1.0]], ['finR', 15, [-0.125, 0, -1.32]], ['tipR', 16, [-0.13, 0, -1.58]],
 ];
+export { B as BONES };
 const ID: Record<string, number> = Object.fromEntries(B.map((b, i) => [b[0], i]));
 
 export class Diver {
