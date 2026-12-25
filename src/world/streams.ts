@@ -36,10 +36,10 @@ class Stream {
       { uPath: { value: tx }, uN: { value: n }, uV: { value: speed }, uLen: { value: n * STEP }, uCol: { value: new THREE.Color(color) }, uK: { value: 1 } });
     this.mesh = new THREE.InstancedMesh(g, m, N); const id4 = new THREE.Matrix4(); for (let i = 0; i < N; i++) this.mesh.setMatrixAt(i, id4); this.mesh.frustumCulled = false; this.mesh.renderOrder = 7;
   }
-  /** Kracht op een zwemmer: langs de stroom, en zachtjes naar het midden. */
-  force(p: THREE.Vector3, out: THREE.Vector3) {
+  /** Kracht op een zwemmer: langs de stroom, en zachtjes naar het midden. Wie er tegenin zwemt, voelt hem maar half zo hard als hij zelf kan. */
+  force(p: THREE.Vector3, out: THREE.Vector3, vel: THREE.Vector3) {
     if (!this.box.containsPoint(p)) return 0; let b = 1e9, j = 0; for (let i = 0; i < this.pts.length; i++) { const d = this.pts[i].distanceToSquared(p); if (d < b) { b = d; j = i; } }
-    const d = Math.sqrt(b); if (d > R || j >= this.pts.length - 2) return 0; const k = smooth(R, R * 0.45, d) * clamp((this.pts.length - 2 - j) / 4) * this.k; out.copy(this.tan[j]).multiplyScalar(this.speed * k).addScaledVector(out.clone().copy(this.pts[Math.min(j + 1, this.pts.length - 1)]).sub(p), 0.35 * k); return k;
+    const d = Math.sqrt(b); if (d > R || j >= this.pts.length - 2) return 0; const k = smooth(R, R * 0.45, d) * clamp((this.pts.length - 2 - j) / 4) * this.k; out.copy(this.tan[j]).multiplyScalar(this.speed * k * (1 - 0.72 * smooth(0.3, 2.5, -vel.dot(this.tan[j])))).addScaledVector(out.clone().copy(this.pts[Math.min(j + 1, this.pts.length - 1)]).sub(p), 0.35 * k); return k;
   }
 }
 
@@ -48,7 +48,7 @@ export class Streams {
   constructor(w: Terrain) { this.all = ROUTES.map((r, i) => new Stream(r.id, r.via, r.speed, r.color, w, 60 + i)); this.all.forEach((s, i) => { s.from = ROUTES[i].from; this.group.add(s.mesh); }); }
   get(id: string) { return this.all.find((s) => s.id === id)!; }
   /** Geeft terug hoe sterk de speler wordt meegevoerd (0..1). */
-  update(dt: number, p: THREE.Vector3, push: THREE.Vector3, shrines: number, calm: boolean) {
-    let m = 0; const f = v3(); for (const s of this.all) { const T = shrines < s.from ? 0 : s.id === 'tunnel' && calm ? 0.35 : 1; s.k += (T - s.k) * Math.min(1, dt * 0.8); s.mesh.visible = s.k > 0.02 && s.box.distanceToPoint(p) < 85; (s.mesh.material as THREE.ShaderMaterial).uniforms.uK.value = s.k * (1 + 1.6 * smooth(-90, -20, p.y)); const k = s.force(p, f); if (k > m) m = k; if (k > 0) push.addScaledVector(f, dt * 1.95); } this.inside = m; return m;
+  update(dt: number, p: THREE.Vector3, push: THREE.Vector3, vel: THREE.Vector3, shrines: number, calm: boolean) {
+    let m = 0; const f = v3(); for (const s of this.all) { const T = shrines < s.from ? 0 : s.id === 'tunnel' && calm ? 0.35 : 1; s.k += (T - s.k) * Math.min(1, dt * 0.8); s.mesh.visible = s.k > 0.02 && s.box.distanceToPoint(p) < 85; (s.mesh.material as THREE.ShaderMaterial).uniforms.uK.value = s.k * (1 + 1.6 * smooth(-90, -20, p.y)); const k = s.force(p, f, vel); if (k > m) m = k; if (k > 0) push.addScaledVector(f, dt * 1.95); } this.inside = m; return m;
   }
 }
