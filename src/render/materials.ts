@@ -224,7 +224,10 @@ void main(){
     // natte, gerimpelde huid; bij het oplossen brandt hij weg in randen van licht
     vec2 hq = vL.zy * 0.11 + vL.x * 0.07; float hn = texture2D(uNoise, hq).r * 0.65 + texture2D(uNoise, hq * 3.7).g * 0.35;
     float edge = 0.0; if (uDis > 0.0) { float c = hn - mix(0.1, 0.95, uDis); if (c < 0.0) discard; edge = smoothstep(0.045, 0.0, c); }
-    vec4 hb = texture2D(uNoise, vL.zy * 0.42 + vL.x * 0.2), hc = texture2D(uNoise, vL.xz * 0.5); n = normalize(n + (vec3(0.0, hb.b, hb.a) - vec3(0.0, 0.5, 0.5)) * 0.9 + (vec3(hc.b, 0.0, hc.a) - vec3(0.5, 0.0, 0.5)) * 0.6);
+    vec4 hb = texture2D(uNoise, vL.zy * 0.42 + vL.x * 0.2), hc = texture2D(uNoise, vL.xz * 0.5);
+    #ifndef TEX
+    n = normalize(n + (vec3(0.0, hb.b, hb.a) - vec3(0.0, 0.5, 0.5)) * 0.9 + (vec3(hc.b, 0.0, hc.a) - vec3(0.5, 0.0, 0.5)) * 0.6);
+    #endif
   #endif
   float glint = 0.0; vec3 base = vC; float glow = vG; float ao = vAO.x, sky = vAO.y * uSky;
   #ifdef TEX
@@ -320,7 +323,7 @@ void main(){
     L *= 0.62;
   #endif
   vec3 c = base * L;
-  float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+  float fr = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
   c += fr * (uFogUp * 0.30 * ao + uLampC * cone * 0.03) * (0.4 + base);
   if (glint > 0.0) { vec3 gh = normalize(uSunDir + v); c += (uSunC * dayl * sky * shd * pow(max(dot(n, gh), 0.0), 26.0) * 1.1 + uLampC * cone * pow(max(dot(n, normalize(lv + v)), 0.0), 22.0) * 5.0 / (12.0 + ld * ld * 0.4)) * glint; }
   #ifdef TEX

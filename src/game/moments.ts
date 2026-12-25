@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { Mesher, hex, mixRGB, type Def, type Paint } from '../geo/mesher';
+import { Mesher } from '../geo/mesher';
 import { MODELS, SKIN } from '../creatures/models';
+import { asset } from '../render/assets';
 import { mat, type UMat } from '../render/materials';
-import { clamp, damp, lerp, lookQuat, noise3, rng, smooth, TAU, v3 } from '../core/math';
+import { clamp, damp, lerp, lookQuat, rng, smooth, TAU, v3 } from '../core/math';
 import { writeSave } from '../core/save';
 import { NODES } from '../world/nav';
 import type { Game } from './game';
@@ -14,17 +15,8 @@ export interface Mount { pos: THREE.Vector3; quat: THREE.Quaternion; dir: THREE.
 export class Whale implements Mount {
   pos = v3(); quat = new THREE.Quaternion(); dir = v3(0, 0, 1); speed = 0; ridden = false; group = new THREE.Group(); on = false; private mt: UMat; private to = v3(); private t = 0; private ph = 0; private roll = 0; private sang = false; private wayT = 0;
   constructor() {
-    const m = new Mesher(), D = hex(0x23323e), W = hex(0xe6ecee), fl: Def = (p) => [0, Math.pow(clamp((1.0 - p.z) / 8), 1.7), 0], cos = Math.cos;
-    const pt: Paint = (u, v, p) => { const h = cos(u * TAU), n = noise3(p.x * 0.9, p.y * 0.9, p.z * 0.5) + noise3(p.x * 3.1, p.y * 3.1, p.z * 1.3) * 0.45, gr = p.z > 0.2 ? Math.pow(0.5 + 0.5 * Math.sin(u * TAU * 26), 4) * smooth(-0.1, -0.5, h) : 0; void v; return [mixRGB(mixRGB(D, hex(0x3d5160), clamp(n * 0.6 + 0.4)), W, clamp(smooth(-0.35, -0.75, h + n * 0.35) * 0.9 - gr * 0.55)), 0.03]; };
-    m.body([[6.75, 0.03, 0.02, 0.03, -0.14], [6.62, 0.3, 0.13, 0.2, -0.13], [6.2, 0.58, 0.26, 0.46, -0.1], [5.3, 0.98, 0.5, 0.92, -0.05], [3.9, 1.3, 0.85, 1.35, 0], [2.0, 1.5, 1.2, 1.6, 0], [0, 1.45, 1.35, 1.45, 0], [-2.2, 1.1, 1.15, 1.0, 0.05], [-4.2, 0.62, 0.75, 0.6, 0.15], [-5.8, 0.26, 0.42, 0.34, 0.2], [-7.0, 0.1, 0.16, 0.14, 0.22]], { paint: pt, def: fl }, 48, 70, 0.95);
-    for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, z = 5.6 - Math.floor(i / 2) * 0.24; m.ball(s * (0.25 + (i % 6) * 0.13), 0.3 + (5.6 - z) * 0.17 - Math.pow((i % 6) * 0.13 + 0.25, 2) * 0.34, z, 0.07, { paint: 0x3b4c58, def: fl }, 7, 5); }
-    for (const e of [-0.09, 0.09]) m.fin([e, 1.1, -1.2], [e, 0.95, -2.9], [0, 1.95, -2.5], [0, 1.75, -2.9], { paint: D, def: fl }, 8, 8, 0.4);
-    for (const s of [-1, 1]) {
-      const wing: Def = (p) => [0, 0.35 + Math.pow(clamp((Math.abs(p.x) - 1.2) / 4.4), 1.4) * 1.3, 0]; m.fin([s * 1.2, -0.75, 3.0], [s * 1.25, -0.75, 1.7], [s * 4.6, -1.5, 0.6], [s * 4.9, -1.6, -0.1], { paint: (u, v, p) => [mixRGB(hex(0x9fb0b8), D, clamp(noise3(p.x * 1.5, 3, p.z * 1.5) * 0.7 + (u < 0.14 ? 0.7 : 0.3))), 0.05 + 0 * v], def: wing }, 12, 22, 0.8);
-      m.fin([s * 0.02, 0.22, -6.1], [s * 0.02, 0.22, -6.9], [s * 2.5, 0.25, -7.6], [s * 2.3, 0.25, -8.1], { paint: (_u, v, p) => [mixRGB(D, W, clamp(noise3(p.x * 2, 1, p.z * 2) * 0.7 + v * 0.1)), 0.03], def: fl }, 9, 12, -0.5);
-      m.ball(s * 1.22, -0.05, 4.1, [0.05, 0.1, 0.12], { paint: 0x0a0d10 }, 10, 8); m.tube(Array.from({ length: 16 }, (_, i) => { const v = i / 15; return v3(s * lerp(0.4, 1.3, Math.pow(v, 0.55)), -0.1 - 0.32 * Math.sin(v * 2.2), lerp(6.25, 3.9, v)); }), () => 0.035, { paint: 0x11181e }, 5, 30);
-    }
-    this.mt = mat({ swim: [0, 0, 0.75, 0], double: true, shiny: true, skin: SKIN.bultrug }); const geo = m.build(), x = new THREE.Mesh(geo, this.mt); MODELS.bultrug = () => ({ geo, o: { double: true, shiny: true }, size: 14 }); x.frustumCulled = false; x.scale.setScalar(1.25); this.group.add(x); this.group.visible = false;
+    const a = asset('bultrug'), o = { swim: [0, 0, 0.75, 0] as [number, number, number, number], tex: a.tex };
+    this.mt = mat({ ...o, skin: SKIN.bultrug }); const x = new THREE.Mesh(a.geo, this.mt); MODELS.bultrug = () => ({ geo: a.geo, o, size: 14 }); x.frustumCulled = false; x.scale.setScalar(1.25); this.group.add(x); this.group.visible = false;
   }
   back(o = v3()) { return o.set(0, 1.95, 0.4).applyQuaternion(this.quat).add(this.pos); }
   update(dt: number, g: Game) {

@@ -71,7 +71,7 @@ export class Environment {
           vec3 col = mix(waterCol(reflect(v, -n))*1.05 + uFogUp*0.10, sky, win) + vec3(1.0,0.95,0.8)*s*2.6;
           gl_FragColor = vec4(mix(col, waterCol(v), fogAmt(dist*0.8)), 1.0);
         } else {
-          float f = 0.03 + 0.97*pow(1.0 - max(dot(-v, n), 0.0), 5.0);
+          float f = 0.03 + 0.97*pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 5.0);
           vec3 r = reflect(v, n); r.y = abs(r.y);
           vec3 col = mix(mix(vec3(0.02,0.18,0.24), vec3(0.03,0.09,0.17), uDawn), skyCol(r), f);
           col = mix(col, skyCol(normalize(vec3(v.x, 0.02, v.z))), smoothstep(120.0, 620.0, dist));

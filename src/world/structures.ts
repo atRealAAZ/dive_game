@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Mesher, hex, mixRGB, mul, type Paint, type RGB, type Blob } from '../geo/mesher';
+import { asset } from '../render/assets';
 import { mat, addMat, type UMat } from '../render/materials';
 import { clamp, damp, lerp, noise3, rng, smooth, TAU, v3 } from '../core/math';
 import type { Terrain } from './terrain';
@@ -132,21 +133,14 @@ export class Rest {
 }
 
 /** Helm, lantaarn en lint van iemand die hier eerder dook. */
+let RELIC: UMat | undefined;
 export class Relic {
   found = false; k = 0; group = new THREE.Group(); lamp: THREE.Mesh; pos: THREE.Vector3; ribbon: UMat; color: THREE.Color;
   constructor(w: Terrain, public id: string, x: number, y: number, z: number, i: number) {
     const cols = [0x5fd08a, 0x5fa8ff, 0xffe06a, 0xff8fc0], g = w.ground(x, y, z); this.color = new THREE.Color(cols[i]); this.pos = v3(x, g + 0.8, z);
-    const m = new Mesher(), br = 0xb8864a, tr = new THREE.Matrix4().compose(v3(x, g, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, i * 1.7, 0)), v3(1.25, 1.25, 1.25));
-    const hm = tr.clone().multiply(new THREE.Matrix4().compose(v3(0.55, 0.3, 0.1), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.15, 0.5, 0.22)), v3(1, 1, 1)));
-    m.ball(0, 0.12, 0, [0.33, 0.35, 0.33], { paint: br, m: hm }, 22, 14); m.ball(0, 0.14, 0.25, [0.19, 0.19, 0.13], { paint: 0x1d2a30, m: hm, glow: 0.05 }, 16, 10);
-    const rg = (cx: number, cy: number, cz: number, r: number, ax: 'y' | 'z', t: number) => { const p: THREE.Vector3[] = []; for (let k = 0; k <= 20; k++) { const a = (k / 20) * TAU; p.push(ax === 'z' ? v3(cx + Math.cos(a) * r, cy + Math.sin(a) * r, cz) : v3(cx + Math.cos(a) * r, cy, cz + Math.sin(a) * r)); } m.tube(p, () => t, { paint: 0xd8a860, m: hm }, 6, 30); };
-    rg(0, 0.14, 0.31, 0.19, 'z', 0.03); rg(0, -0.16, 0, 0.32, 'y', 0.045); m.ball(0.32, 0.14, 0, [0.05, 0.11, 0.11], { paint: 0x2a3438, m: hm }, 10, 8); m.ball(-0.32, 0.14, 0, [0.05, 0.11, 0.11], { paint: 0x2a3438, m: hm }, 10, 8);
-    // vinnen en fles in het zand
-    m.tube([v3(-0.5, 0.12, -0.5), v3(0.2, 0.14, -0.75)], (v) => 0.13 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(v * 2 - 1), 8))), { paint: 0x7a8a88, m: tr }, 12, 12); m.fin([-0.7, 0.02, 0.1], [-0.5, 0.02, 0.16], [-1.15, 0.1, 0.75], [-0.75, 0.12, 0.9], { paint: this.color.toArray() as RGB, m: tr });
-    // staf met lantaarn
-    m.tube([v3(0, -0.2, 0), v3(0.03, 1.4, 0.02)], () => 0.025, { paint: 0x6a5a44, m: tr }, 6, 4); m.tube([v3(0.03, 1.4, 0.02), v3(0.18, 1.5, 0.02), v3(0.3, 1.38, 0.02)], () => 0.018, { paint: 0x6a5a44, m: tr }, 6, 8);
-    for (let k = 0; k < 4; k++) { const a = k * 1.57; m.tube([v3(0.3 + Math.cos(a) * 0.09, 1.0, 0.02 + Math.sin(a) * 0.09), v3(0.3 + Math.cos(a) * 0.09, 1.3, 0.02 + Math.sin(a) * 0.09)], () => 0.012, { paint: br, m: tr }, 5, 2); } m.ball(0.3, 1.32, 0.02, [0.12, 0.05, 0.12], { paint: br, m: tr }, 12, 6); m.ball(0.3, 0.99, 0.02, [0.11, 0.03, 0.11], { paint: br, m: tr }, 12, 6);
-    this.group.add(new THREE.Mesh(m.build(), mat({ double: true, shiny: true })));
+    const tr = new THREE.Matrix4().compose(v3(x, g, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, i * 1.7, 0)), v3(1.25, 1.25, 1.25));
+    // helm, fles, vin en staf met lantaarn komen uit Blender (blender/dieren/duikhelm.py)
+    const a = asset('duikhelm'), o = new THREE.Mesh(a.geo, RELIC ??= mat({ tex: a.tex })); o.applyMatrix4(tr); this.group.add(o);
     this.lamp = new THREE.Mesh(new Mesher().ball(0, 0, 0, 0.11, { paint: cols[i], glow: 1 }, 12, 8).build(), mat({ glow: 0.25 })); this.lamp.position.set(0.3, 1.15, 0.02).applyMatrix4(tr); this.group.add(this.lamp); this.pos.copy(this.lamp.position);
     const rb = new Mesher(); rb.grid(1, 26, (u, v, o) => o.set(0.03 + Math.sin(v * 3) * 0.25, 1.35 + v * 2.6, 0.02 + (u - 0.5) * 0.13 * (1 - v * 0.4)), { paint: this.color.toArray() as RGB, glow: 0.22, sway: (p) => clamp((p.y - 1.35) / 2.6), }); this.ribbon = mat({ double: true, sway: [0.55, 1.3, 0.6], glow: 1 }); const rm = new THREE.Mesh(rb.build(), this.ribbon); rm.position.copy(v3(x, g, z)); rm.rotation.y = i * 1.7; rm.scale.setScalar(1.25); this.group.add(rm);
   }

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Diver } from '../player/diver';
-import { Mesher, hex, mixRGB, type Paint } from '../geo/mesher';
+import { Mesher, hex, mixRGB, mul } from '../geo/mesher';
+import { asset } from '../render/assets';
 import { mat, type UMat } from '../render/materials';
-import { clamp, damp, lerp, lookQuat, noise3, rng, smooth, TAU, v3 } from '../core/math';
+import { clamp, damp, lerp, lookQuat, rng, smooth, TAU, v3 } from '../core/math';
 import type { Terrain } from '../world/terrain';
 
 const NS = 9, SEG = 2.3;                       // wervels achter de kop
@@ -21,38 +22,13 @@ export class DoverBody {
   private bones: THREE.Bone[] = []; private hist: THREE.Vector3[] = []; private eyes: { o: THREE.Object3D; g: number; m: UMat; s: number }[] = []; private belly: THREE.Mesh; private hands: THREE.Vector3[] = []; private headO = new THREE.Object3D();
   echo: Echo; private seeds = [0.3, 1.9, 3.1, 4.4, 5.2, 0.9];
   constructor() {
-    const m = new Mesher(), S = hex(0x10121c), S2 = hex(0x2c2a3a), RD = hex(0x3a0d18), BN = hex(0xd8d2be), r = rng(666);
-    const skin = (z: number): [number, number, number] => { if (z > -3.2) return [0, BS, smooth(-1.8, -3.2, z) * 0.5]; const x = clamp((-3.2 - z) / SEG, 0, NS - 1.001), i = Math.floor(x); return [BS + i, BS + i + 1, x - i]; };
-    const wr = (p: THREE.Vector3) => noise3(p.x * 1.1, p.y * 1.1, p.z * 0.7) * 0.16 + noise3(p.x * 2.7, p.y * 2.7, p.z * 1.9) * 0.07;
-    const paint: Paint = (_u, _v, p) => { const n = noise3(p.x * 0.8, p.y * 0.8, p.z * 0.6); return [mixRGB(S, S2, clamp(n * 0.5 + 0.35)), 0.0]; };
-    // kop en uitgemergeld lijf, met ribben die door de huid drukken
-    const P = [[4.0, 0.9, 0.35, 0.10, 0.35], [3.2, 2.0, 0.95, 0.2, 0.35], [1.6, 2.75, 1.9, 0.35, 0.35], [-0.6, 2.95, 2.5, 0.6, 0.3], [-2.6, 2.6, 2.4, 1.7, 0.15], [-4.6, 1.9, 1.95, 1.9, 0], [-7.5, 1.45, 1.7, 1.75, 0], [-11, 1.15, 1.35, 1.35, 0], [-15, 0.75, 0.95, 0.9, 0], [-19, 0.35, 0.5, 0.45, 0], [-24, 0.05, 0.12, 0.1, 0]];
-    const at = (v: number, k: number) => { const x = v * (P.length - 1), i = Math.min(P.length - 2, Math.floor(x)), t = x - i, g = (q: number) => P[clamp(q, 0, P.length - 1)][k], a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2); return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); };
-    m.grid(56, 130, (u, v, o) => { const a = u * TAU, s = Math.sin(a), c = Math.cos(a), z = at(v, 0), rib = z < -3.4 && z > -16 ? 0.14 * Math.pow(0.5 + 0.5 * Math.sin(z * 4.2), 3) * smooth(0.95, 0.2, Math.abs(c)) : 0, ridge = c > 0.8 && z < 1 ? 0.35 * Math.pow(0.5 + 0.5 * Math.sin(z * 2.7), 2) * smooth(0.8, 1, c) : 0; o.set(Math.sign(s) * Math.pow(Math.abs(s), 0.85) * Math.max(0.01, at(v, 1)), c * Math.max(0.01, c > 0 ? at(v, 2) : at(v, 3)) + at(v, 4), z); const k = wr(o) + rib + ridge; o.x += s * k; o.y += c * k; }, { paint, bone: (_u, v) => skin(at(v, 0)) }, true);
-    // oogkassen als donkere kraters
-    const EY: number[][] = [[2.42, 1.05, 1.3, 0.42], [2.72, 0.75, 0.0, 0.34], [2.3, 1.75, 0.2, 0.27], [-2.42, 1.05, 1.3, 0.42], [-2.72, 0.75, 0.0, 0.34], [-2.3, 1.75, 0.2, 0.27], [0.55, 1.95, 1.75, 0.3], [-0.6, 2.05, 1.6, 0.36], [0.05, 2.45, 0.7, 0.25]];
-    // onderkaak: een scheef vooruitstekende schep
-    const JW = (v: number) => 2.85 * Math.pow(Math.max(0, 1 - Math.pow(v, 3)), 0.55) * lerp(0.8, 1, smooth(0, 0.4, v)), JD = (v: number) => 1.15 * Math.sin(Math.PI * clamp(0.18 + v * 0.78)) + 0.1, JP = (u: number, v: number, k: number, o: THREE.Vector3) => { const a = (u - 0.5) * Math.PI; return o.set(Math.sin(a) * JW(v) * k, -0.15 - Math.cos(a) * JD(v) * k + 0.35 * v * v, lerp(-3.0, 4.7, v)); };
-    m.grid(30, 34, (u, v, o) => { JP(1 - u, v, 1, o); const k = wr(o); o.y -= k; }, { paint, bone: BJ }); m.grid(30, 34, (u, v, o) => JP(u, v, 0.92, o), { paint: (_u, v) => [mixRGB(RD, hex(0x12060a), v * 0.8), 0.0], bone: BJ });
-    for (const sd of [0, 1]) m.tube(Array.from({ length: 20 }, (_, q) => JP(sd, q / 19, 0.96, v3())), () => 0.13, { paint: S2, bone: BJ }, 7, 40);
-    m.body([[3.2, 0.7, 0.12, 0.3, 0.1], [1.2, 2.3, 0.2, 0.5, 0.0], [-1.5, 2.4, 0.3, 0.7, -0.2], [-3.4, 1.4, 0.3, 0.6, -0.2]], { paint: RD, bone: 0 }, 20, 10);
-    // tanden: dun, lang, allemaal anders
-    const needle = (a: THREE.Vector3, d: THREE.Vector3, l: number, b: number, w: number) => m.tube([a, a.clone().addScaledVector(d, l * 0.55), a.clone().addScaledVector(d, l).add(v3(0, 0, -0.12 * l))], (v) => w * Math.pow(1 - v, 0.8) + 0.004, { paint: (_u, v) => [mixRGB(hex(0x7a6a58), BN, smooth(0, 0.5, v)), 0.02 + 0.05 * v], bone: b }, 6, 7);
-    for (let i = 0; i < 30; i++) { const a = lerp(-1.42, 1.42, i / 29) + (r() - 0.5) * 0.06, x = Math.sin(a) * 2.35, z = 0.7 + Math.cos(a) * 2.7; needle(v3(x, 0.12, z), v3(Math.sin(a) * (r() - 0.4) * 0.5, -1, (r() - 0.35) * 0.5).normalize(), 0.45 + Math.pow(r(), 2) * 1.7, 0, 0.09); }
-    for (let i = 0; i < 28; i++) { const sd = i % 2, v = lerp(0.35, 0.985, i / 27), q = JP(sd, v, 0.95, v3()); needle(q, v3((sd ? 1 : -1) * (r() - 0.2) * 0.4, 1, (r() - 0.3) * 0.6).normalize(), 0.5 + Math.pow(r(), 1.8) * 1.9, BJ, 0.1); }
-    // armen: gestrekt langs X in rust; de botten doen de rest
-    this.arms((k, s, b) => {
-      const [sx, sy, sz] = SHO[k], L = [UP1 * (1 - k * 0.08), UP2 * (1 - k * 0.08)], x0 = s * sx, pt = (d: number, y = 0, z = 0) => v3(x0 + s * d, sy + y, sz + z), knob = (d: number, c: number, w: number) => Math.exp(-Math.pow((d - c) / w, 2));
-      const tot = L[0] + L[1]; m.tube([pt(-0.5), pt(L[0] * 0.5), pt(L[0]), pt(L[0] + L[1] * 0.5), pt(tot)], (v) => { const d = -0.5 + v * (tot + 0.5); return 0.46 * (1 - v * 0.62) + 0.13 * knob(d, L[0], 0.35) + 0.05 * knob(d, tot, 0.3) + 0.03 * Math.sin(d * 5); }, { paint, bone: (_u, v) => { const d = -0.5 + v * (tot + 0.5); return d < L[0] - 0.4 ? [b, b + 1, 0] : d < L[0] + 0.4 ? [b, b + 1, (d - L[0] + 0.4) / 0.8] : [b + 1, b + 2, smooth(tot - 0.3, tot, d)]; } }, 9, 40);
-      // handen: vier veel te lange vingers en een duim
-      for (let f = 0; f < 5; f++) { const y = f === 4 ? -0.35 : 0, sp = (f - 1.5) * 0.22, l = f === 4 ? 1.5 : 2.3 + Math.sin(f * 2.1) * 0.45, z = f === 4 ? 0.3 : sp * 1.1; m.tube([pt(tot - 0.1, y * 0.4, z * 0.7), pt(tot + l * 0.33, y + 0.22, z * 1.7), pt(tot + l * 0.7, y + 0.05, z * 2.2), pt(tot + l, y - 0.42, z * 2.4)], (v) => 0.115 * (1 - v * 0.75) + 0.03 * (knob(v, 0.36, 0.06) + knob(v, 0.7, 0.06)), { paint: (_u, v) => [v > 0.86 ? mixRGB(S2, BN, 0.6) : S, 0], bone: b + 2 }, 6, 16); }
-    });
-    // rafels: een sluier die van de rug en staart hangt
-    for (let k = 0; k < 9; k++) { const z = -4 - k * 2.0, w = 0.9 - k * 0.05, l = 3.2 + 2 * Math.sin(k * 2.3); for (const s of [-1, 1]) m.fin([s * 0.4, 0.8, z], [s * 0.3, 0.9, z - w], [s * (1.2 + (k % 3) * 0.5), 1.6 + (k % 2), z - l], [s * (0.8 + (k % 3) * 0.4), 1.2 + (k % 2), z - l - w * 1.8], { paint: (_u, v) => [mixRGB(S2, hex(0x05060a), v), 0], bone: () => skin(z) }, 5, 8, 0.5, 0.4); }
-    this.mt = mat({ double: true, shiny: true, hollow: true, skin: [5, 2] }); const geo = m.build(), root = new THREE.Bone(), n = BA + 18, bind: THREE.Vector3[] = [v3(), v3(0, -0.1, -2.6)]; for (let i = 0; i < NS; i++) bind.push(v3(0, 0, -3.2 - i * SEG)); this.arms((k, s) => { const [sx, sy, sz] = SHO[k], L = [UP1 * (1 - k * 0.08), UP2 * (1 - k * 0.08)]; bind.push(v3(s * sx, sy, sz), v3(s * (sx + L[0]), sy, sz), v3(s * (sx + L[0] + L[1]), sy, sz)); });
-    for (let i = 0; i < n; i++) { const b = new THREE.Bone(); b.position.copy(bind[i]); this.bones.push(b); root.add(b); } this.group.add(root); this.group.updateMatrixWorld(true); this.mesh = new THREE.SkinnedMesh(geo, this.mt); this.mesh.frustumCulled = false; this.group.add(this.mesh); this.mesh.bind(new THREE.Skeleton(this.bones), new THREE.Matrix4());
+    const r = rng(666);
+    // kop, kaak, lijf, armen, tanden en rafels komen uit Blender (blender/dieren/dover.py); deze maten horen daarbij
+    const EY: number[][] = [[2.5, 1.0, 1.75, 0.45], [2.92, 0.72, 0.3, 0.36], [2.08, 1.98, 0.62, 0.3], [-2.5, 1.0, 1.75, 0.45], [-2.92, 0.72, 0.3, 0.36], [-2.08, 1.98, 0.62, 0.3], [0.8, 1.98, 2.52, 0.4], [-0.7, 2.1, 2.36, 0.48], [0.1, 2.62, 1.72, 0.32]];
+    const M = asset('dover'); this.mt = mat({ hollow: true, tex: M.tex }); const root = new THREE.Bone(), n = BA + 18, bind: THREE.Vector3[] = [v3(), v3(0, -0.1, -2.6)]; for (let i = 0; i < NS; i++) bind.push(v3(0, 0, -3.2 - i * SEG)); this.arms((k, s) => { const [sx, sy, sz] = SHO[k], L = [UP1 * (1 - k * 0.08), UP2 * (1 - k * 0.08)]; bind.push(v3(s * sx, sy, sz), v3(s * (sx + L[0]), sy, sz), v3(s * (sx + L[0] + L[1]), sy, sz)); });
+    for (let i = 0; i < n; i++) { const b = new THREE.Bone(); b.position.copy(bind[i]); this.bones.push(b); root.add(b); } this.group.add(root); this.group.updateMatrixWorld(true); this.mesh = new THREE.SkinnedMesh(M.geo, this.mt); this.mesh.frustumCulled = false; this.group.add(this.mesh); this.mesh.bind(new THREE.Skeleton(this.bones), new THREE.Matrix4());
     // ogen
-    const eg = new Mesher().ball(0, 0, 0, 1, { paint: 0xe6ecf2, glow: 1 }, 16, 12).ball(0, 0, 0.62, [0.42, 0.42, 0.46], { paint: 0x020204, glow: 0 }, 12, 8).build(); this.group.add(this.headO);
+    const eg = new Mesher().ball(0, 0, 0, 1, { paint: (_u, _v, p) => { const r = Math.hypot(p.x, p.y), i = smooth(0.46, 0.34, r) * smooth(-0.2, 0.2, p.z), a = Math.atan2(p.y, p.x), st = 0.7 + 0.3 * Math.sin(a * 23) * Math.sin(a * 7 + 2); return [mixRGB(mixRGB(hex(0x0b0a10), hex(0x3a0c10), smooth(0.75, 1, r) * 0.7), mul(hex(0xe8ecc8), st), i), lerp(0, 0.5, i)]; } }, 36, 34).ball(0, 0, 0.8, [0.13, 0.34, 0.27], { paint: 0x010103, glow: 0 }, 18, 12).build(); this.group.add(this.headO);
     EY.forEach(([x, y, z, s], i) => { const mt = mat({ glow: 0, shiny: true, own: true }), o = new THREE.Mesh(eg, mt); o.position.set(x, y, z); o.scale.setScalar(s); o.frustumCulled = false; this.headO.add(o); this.eyes.push({ o, g: Math.floor(i / 3), m: mt, s }); });
     // wat hij heeft ingeslikt: tientallen lichtjes, diep in zijn keel
     const bm = new Mesher(), cs = [0xffb35c, 0x7fe8ff, 0xff8fc0, 0x9dff9a, 0xc9a0ff, 0xffe06a]; for (let i = 0; i < 46; i++) { const a = r() * TAU, q = Math.sqrt(r()); bm.ball(Math.cos(a) * q * 1.7, -0.45 + Math.sin(a) * q * 0.5, -0.6 - r() * 2.4, 0.05 + r() * 0.09, { paint: cs[i % 6], glow: 1 }, 7, 5); }
@@ -93,9 +69,9 @@ export class DoverBody {
     // ogen: openen, knipperen, volgen
     this.blink = Math.random() < dt * 0.25 ? 0.16 : Math.max(0, this.blink - dt); const cold = new THREE.Color(0xdfe9ff), hot = new THREE.Color(0xffc069);
     for (let g = 0; g < 3; g++) this.open[g] += (this.openT[g] - this.open[g]) * damp(9, dt);
-    const inv = this.headO.quaternion.clone().invert(); this.eyes.forEach((e, i) => { const o = this.open[e.g] * (this.blink > 0 ? 0.12 : 1); e.o.scale.set(e.s, e.s * Math.max(0.02, o), e.s); f.copy(this.look).sub(this.pos).applyQuaternion(inv).sub(e.o.position).normalize(); lookQuat(f, q); e.o.quaternion.slerp(q, damp(12, dt)); e.o.visible = o > 0.03; e.m.uniforms.uGlowMul.value = o * (0.75 + 0.1 * Math.sin(t * 3 + i)); (e.m.uniforms.uHi.value as THREE.Color).copy(cold).lerp(hot, this.warm[e.g]).multiplyScalar(0.18 + this.warm[e.g] * 0.6); });
+    const inv = this.headO.quaternion.clone().invert(); this.eyes.forEach((e, i) => { const o = this.open[e.g] * (this.blink > 0 ? 0.12 : 1); e.o.scale.set(e.s, e.s * Math.max(0.02, o), e.s); f.copy(this.look).sub(this.pos).applyQuaternion(inv).sub(e.o.position).normalize(); lookQuat(f, q); e.o.quaternion.slerp(q, damp(12, dt)); e.o.visible = o > 0.03; e.m.uniforms.uGlowMul.value = o * (0.75 + 0.1 * Math.sin(t * 3 + i)); (e.m.uniforms.uHi.value as THREE.Color).copy(cold).lerp(hot, this.warm[e.g]).multiplyScalar(0.05 + this.warm[e.g] * 0.32); });
     this.belly.visible = this.jaw > 0.1 && this.veil < 0.6; (this.belly.material as UMat).uniforms.uGlowMul.value = smooth(0.1, 0.8, this.jaw) * (0.5 + this.lights);
-    this.mt.uniforms.uDis.value = this.dis > 0 ? this.dis : -this.veil; this.mt.uniforms.uGlowMul.value = 1; this.mesh.visible = this.dis < 0.995 && this.veil < 0.995; for (const e of this.eyes) if (this.dis > 0.5) e.o.visible = false; if (this.dis > 0.6) this.belly.visible = false;
+    this.mt.uniforms.uDis.value = this.dis > 0 ? this.dis : -this.veil; this.mt.uniforms.uGlowMul.value = 0.45 + this.lights * 0.55; this.mesh.visible = this.dis < 0.995 && this.veil < 0.995; for (const e of this.eyes) if (this.dis > 0.5) e.o.visible = false; if (this.dis > 0.6) this.belly.visible = false;
     this.group.updateMatrixWorld(true); this.echo.update(dt, this.headO.localToWorld(v3(0, 2.75, 0.6)), t);
   }
 }

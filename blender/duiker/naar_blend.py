@@ -14,7 +14,7 @@ for i, b_ in enumerate(BN):
     for v, s in zip(*np.where((K == i) & (Q > 0))): g.add([int(v)], float(Q[v, s]), 'ADD')
 a = ob.modifiers.new('skelet', 'ARMATURE'); a.object = ao; ob.parent = ao
 mt = bpy.data.materials.new('duiker'); mt.use_nodes = True; t = mt.node_tree; bs = t.nodes['Principled BSDF']
-def tex(f, cs): i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f'{T}/{f}.webp'); i.image.colorspace_settings.name = cs; i.image.pack(); return i
+def tex(f, cs): i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f'{T}/duiker-{f}.webp'); i.image.colorspace_settings.name = cs; i.image.pack(); return i
 t.links.new(tex('kleur', 'sRGB').outputs[0], bs.inputs['Base Color']); nm = t.nodes.new('ShaderNodeNormalMap'); t.links.new(tex('normaal', 'Non-Color').outputs[0], nm.inputs['Color']); t.links.new(nm.outputs[0], bs.inputs['Normal']); sp = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(tex('stof', 'Non-Color').outputs[0], sp.inputs[0]); r = t.nodes.new('ShaderNodeMath'); r.operation = 'SUBTRACT'; r.inputs[0].default_value = 1.02; t.links.new(sp.outputs[0], r.inputs[1]); t.links.new(r.outputs[0], bs.inputs['Roughness']); me.materials.append(mt)
 ao.pose.bones['armL'].rotation_mode = 'XYZ'; bpy.ops.outliner.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=OUT, compress=True); print('blend', os.path.getsize(OUT) // 1024, 'kB')
 # proef op de som: buig een arm en kijk of alleen die kant beweegt
