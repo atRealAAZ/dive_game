@@ -3,7 +3,7 @@ import { Input } from '../core/input';
 import { Audio } from '../core/audio';
 import { clearSave, freshSave, loadSave, loadSettings, writeSave, writeSettings } from '../core/save';
 import { clamp, damp, lerp, smooth, v3 } from '../core/math';
-import { unpack } from '../render/assets';
+import { unpack, upload } from '../render/assets';
 import { G, PL } from '../render/materials';
 import { Environment } from '../render/environment';
 import { Post } from '../render/post';
@@ -69,7 +69,7 @@ export class Game {
     for (const v of VENTS) this.st.glows.push({ pos: v, color: new THREE.Color(0xff8a40), r: 26, k: 1.2 });
     this.ui.load(0.9); await nap(); this.ui.thumbs = this.album.thumbs(this.r); this.ui.load(0.95); await nap(); this.apply(); this.spawn(this.save.checkpoint);
     // alle shaders alvast klaarzetten, dan hapert er onderweg niets
-    for (const g of [this.shark.group, this.squid.group, this.colossus.group, this.foe.group, this.foe.body.group, this.foe.body.echo.group, this.moments.whale.group, this.moments.tornado.mesh, this.foe.pet]) g.visible = true; this.scene.traverse((o) => { if (o instanceof THREE.Mesh) o.userData.v = o.visible; }); this.r.compile(this.scene, this.p.cam); this.shadows.warm(this.r, this.scene); this.shark.group.visible = this.squid.group.visible = this.colossus.group.visible = false; this.foe.stop(); this.moments.stop(); this.moments.tornado.mesh.visible = false; this.step(1 / 60, true); this.draw(); this.ui.load(1); await nap(); this.ui.loaded(this.save); this.toTitle();
+    for (const g of [this.shark.group, this.squid.group, this.colossus.group, this.foe.group, this.foe.body.group, this.foe.body.echo.group, this.moments.whale.group, this.moments.tornado.mesh, this.foe.pet]) g.visible = true; this.scene.traverse((o) => { if (o instanceof THREE.Mesh) o.userData.v = o.visible; }); upload(this.r); this.r.compile(this.scene, this.p.cam); this.shadows.warm(this.r, this.scene); this.shark.group.visible = this.squid.group.visible = this.colossus.group.visible = false; this.foe.stop(); this.moments.stop(); this.moments.tornado.mesh.visible = false; this.step(1 / 60, true); this.draw(); this.ui.load(1); await nap(); this.ui.loaded(this.save); this.toTitle();
   }
   /** Zet de wereld in de toestand van het opslagbestand. */
   private apply() {

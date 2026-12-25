@@ -25,3 +25,5 @@ export async function unpack() {
   await Promise.all(names.map(async (n) => { DONE[n] = { geo: model(at(n + '.bin')), tex: await Promise.all([image(at(n + '-kleur.webp'), true), image(at(n + '-normaal.webp'), false), image(at(n + '-stof.webp'), false)]) }; }));
 }
 export const asset = (n: string) => { const a = DONE[n]; if (!a) throw new Error('model ontbreekt: ' + n); return a; };
+/** Zet alle texturen alvast op de videokaart, zodat het beeld niet hapert als een dier voor het eerst opduikt. */
+export const upload = (r: THREE.WebGLRenderer) => { for (const a of Object.values(DONE)) for (const t of a.tex) r.initTexture(t); };

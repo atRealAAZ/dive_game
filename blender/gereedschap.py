@@ -123,9 +123,13 @@ def _licht(p):
         m = o.modifiers.new('d', 'DECIMATE'); m.ratio = p.doel / n; m.use_collapse_triangulate = True; b.ops.object.modifier_apply(modifier='d')
     q = bmesh.new(); q.from_mesh(o.data); bmesh.ops.triangulate(q, faces=q.faces)
     if p.half:
+        # alleen de snijrand op het midden leggen; andere open randjes zijn gaatjes en gaan dicht
+        eps = .012 * max(o.dimensions)
         for e in q.edges:
-            if e.is_boundary:
+            if e.is_boundary and max(abs(w.co.x) for w in e.verts) < eps:
                 for w in e.verts: w.co.x = 0
+        gat = [e for e in q.edges if e.is_boundary and max(abs(w.co.x) for w in e.verts) > 0]
+        if gat: bmesh.ops.holes_fill(q, edges=gat, sides=0); bmesh.ops.triangulate(q, faces=[x for x in q.faces if len(x.verts) > 3])
     q.normal_update(); fs = list(q.faces); C, N = np.array([x.calc_center_median() for x in fs]), np.array([x.normal for x in fs]); LB = dict(zip(fs, np.asarray(p.lap(C, N)).tolist()))
     for _ in range(6):
         for x in fs:

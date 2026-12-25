@@ -49,7 +49,7 @@ npm run dev
 - **Samengedrukte diepte.** De wereld is 445 meter diep in zwemafstand; de dieptemeter rekent dat om naar 10.900 meter.
 - **Eén doorlopende wereld.** Het terrein is een afstandsveld dat bij het laden wordt berekend. Daardoor zijn grotten, bogen en overhangen mogelijk, zonder laadschermen onderweg.
 - **Wat stevig oogt, is stevig.** De duiker botst op de echte vorm van bouwwerken, wrakken en het skelet, op koraal, sponzen, waaiers en paddenstoelen, en op dieren groter dan een hand. Je glijdt eromheen, en dieren wijken zelf ook een beetje. Kelp, gras en dunne sprieten zijn zacht en buigen weg; de lichtbundels zijn licht. De camera en de vissen gebruiken eenvoudiger vormen, want dat scheelt rekenwerk.
-- **Alles in code.** Modellen, texturen, animaties, muurschilderingen en geluid ontstaan bij het opstarten. De enige bibliotheek is Three.js.
+- **Code en Blender samen.** De wereld, de scholen, de lichtgevende dieren, muurschilderingen, animaties en geluid ontstaan bij het opstarten in code. Tien modellen die je van dichtbij ziet komen uit Blender (zie onderaan). De enige bibliotheek is Three.js.
 - **Verzamelde lichtjes.** Elke ontdekte soort geeft een lichtje dat met je meezwemt. Het is een woordloze teller, en het einde bouwt erop voort.
 - **Grote dieren in het logboek.** De haai, de reuzeninktvis en de Slaper krijgen een plek na een ontmoeting, maar tellen niet mee voor de heiligdommen.
 - **Het monster versla je niet, je stelt het gerust.** Het pakt licht omdat het bang is in het donker. Elke uitval kun je ontwijken door opzij te sprinten, of door stil te hangen met de lamp uit. Daarna is het even versuft en krijgt het zijn licht terug door het aan te kijken. Wat je teruggaf, blijft bewaard als je flauwvalt.
@@ -112,8 +112,15 @@ Wil je iets bijstellen? `src/world/layout.ts` bevat alle plekken, `src/creatures
 
 ## Modellen uit Blender
 
-De wereld en de meeste dieren maakt het spel zelf, in code. De modellen die je vaak van dichtbij ziet komen uit Blender en zitten als kleine bestanden in `blender/uit`: per model een `.bin` (vorm, skelet, zwembeweging) en drie texturen (kleur, reliëf, glans). `src/render/assets.ts` pakt ze uit bij het laden; ze zitten in hetzelfde HTML-bestand, dus ook dan is er geen internet nodig.
+Wat je van dichtbij ziet komt uit Blender: de duiker, het monster, de bultrug, de witpunthaai, de reuzeninktvis, de hengelvis, de manta, de zeeschildpad, de maanvis en de achtergelaten duikhelm. De rest (wereld, scholen, kwallen, kleine dieren) maakt het spel zelf in code; dat is klein, snel en past bij dieren die je alleen in groepen of als licht ziet.
 
-- `blender/duiker/maak.sh <werkmap>` maakt de duiker opnieuw: `lichaam.py` (sculptuur en plooien), `bouw.py` (Blender: uitrusting, skelet, bakken) en `schilder.py` (kleur, glans, slijtage). `beeld.py` maakt een proefrender en `naar_blend.py` een net `.blend`-bestand.
+Per model staan er vier bestanden in `blender/uit`: een `.bin` (vorm, skelet, zwembeweging) en drie texturen (kleur, reliëf, glans). `src/render/assets.ts` pakt ze uit bij het laden. Ze zitten in hetzelfde HTML-bestand, dus ook dan is er geen internet nodig.
+
+- `python blender/dieren/<naam>.py <werkmap> [maat]` maakt een model opnieuw. Met `klei` erachter krijg je alleen een snelle weergave van de vorm, met `verf` wordt alleen de kleur opnieuw gemaakt.
+- `blender/gereedschap.py` is de gedeelde gereedschapskist: zachte vormen optellen, er een net van maken, vereenvoudigen, bakken, schilderen en wegschrijven.
+- `python blender/keur.py` controleert alle modellen op gaten en omgeklapte vlakken. Draai dit na elke nieuwe versie.
+- `blender/duiker/maak.sh <werkmap>` maakt de duiker opnieuw; `naar_blend.py` maakt er een net `.blend`-bestand van.
 - Nodig: Python 3.13 met `bpy numpy scipy scikit-image pillow`.
-- `tools/kijk.mjs` zet modellen in het spel voor de camera, bijvoorbeeld `JOB=duiker.dicht,manta.voor,dover.bek`.
+- `tools/kijk.mjs` zet modellen in het spel voor de camera, bijvoorbeeld `JOB=duiker.dicht,manta.schuin,dover.bek,relic.0`.
+
+![Modellen in het spel](docs/modellen.jpg)
