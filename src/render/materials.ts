@@ -229,11 +229,22 @@ void main(){
   float glint = 0.0; vec3 base = vC; float glow = vG; float ao = vAO.x, sky = vAO.y * uSky;
   #ifdef TEX
     // gebakken huid: kleur, reliëf, glans (r), gloeibiezen (g) en holtes (b)
-    vec3 tm = texture2D(uMat, vUV).rgb; base *= texture2D(uMap, vUV).rgb; ao *= tm.b; float cloth = (1.0 - smoothstep(0.38, 0.46, tm.r)) * (1.0 - smoothstep(2.0, 7.0, dist));
-    vec2 bmp = texture2D(uNor, vUV).xy * 2.0 - 1.0; float bz = sqrt(max(1.0 - dot(bmp, bmp), 0.05)); vec4 wv = texture2D(uNoise, vUV * 34.0); bmp += (wv.ba - 0.5) * 0.30 * cloth; base *= 1.0 + (wv.r - 0.5) * 0.30 * cloth;
+    vec3 tm = texture2D(uMat, vUV).rgb; base *= texture2D(uMap, vUV).rgb; ao *= tm.b;
+    #ifdef SUIT
+    float cloth = (1.0 - smoothstep(0.38, 0.46, tm.r)) * (1.0 - smoothstep(2.0, 7.0, dist));
+    #endif
+    vec2 bmp = texture2D(uNor, vUV).xy * 2.0 - 1.0;
+    #ifdef SUIT
+    vec4 wv = texture2D(uNoise, vUV * 34.0); bmp += (wv.ba - 0.5) * 0.30 * cloth; base *= 1.0 + (wv.r - 0.5) * 0.30 * cloth;
+    #endif
+    float bz = sqrt(max(1.0 - dot(bmp, bmp), 0.05));
     vec3 e0 = dFdx(vW), e1 = dFdy(vW), p1 = cross(e1, n), p0 = cross(n, e0); vec2 u0 = dFdx(vUV), u1 = dFdy(vUV); vec3 tx = p1 * u0.x + p0 * u1.x, ty = p1 * u0.y + p0 * u1.y; float td = max(dot(tx, tx), dot(ty, ty));
     if (td > 0.0) n = normalize((tx * bmp.x + ty * bmp.y) * inversesqrt(td) + n * bz);
+    #ifdef SUIT
     vec3 bc = vL.z < -1.1 ? vec3(0.57, 0.33, 1.0) : vL.z < -0.13 ? vec3(0.12, 0.68, 1.0) : vec3(1.0, 0.52, 0.12); float bk = (vL.z < -1.1 ? uBand.z : vL.z < -0.13 ? uBand.y : uBand.x) * tm.g; base = mix(base, bc, min(1.0, bk * 2.0)); glow += bk;
+    #else
+    glow += tm.g * 2.0;
+    #endif
   #endif
   #ifdef ROCKY
     vec2 t1, t2;
@@ -352,7 +363,7 @@ void main(){
 
 export interface MatOpts {
   terrain?: boolean; stone?: boolean; inst?: boolean; swim?: [number, number, number, number]; pulse?: number;
-  sway?: [number, number, number]; double?: boolean; shiny?: boolean; jelly?: boolean; sky?: number; glow?: number; hollow?: boolean; own?: boolean; skin?: [number, number]; tex?: THREE.Texture[];
+  sway?: [number, number, number]; double?: boolean; shiny?: boolean; jelly?: boolean; sky?: number; glow?: number; hollow?: boolean; own?: boolean; skin?: [number, number]; tex?: THREE.Texture[]; suit?: boolean;
 }
 export type UMat = THREE.ShaderMaterial & { uniforms: Record<string, THREE.IUniform> };
 
@@ -369,6 +380,7 @@ export function mat(o: MatOpts = {}): UMat {
   if (o.own) defines.OWN = '';
   if (o.skin) defines.SKIN = '';
   if (o.tex) defines.TEX = '';
+  if (o.suit) defines.SUIT = '';
   if (o.jelly) { defines.JELLY = ''; defines.DOUBLE = ''; }
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines,

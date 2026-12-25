@@ -50,5 +50,5 @@ C *= (.62 + .38 * np.clip(ao[vol] * 1.1, 0, 1))[:, None] ** .6
 def full(a, fill=0): o = np.zeros((S, S) + a.shape[1:], np.float32); o[vol] = a; return o
 near = distance_transform_edt(~vol, return_indices=True)[1]; pad = lambda im: im[near[0], near[1]]
 srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - .055)
-def save(n, im, size, qual): i = Image.fromarray((np.clip(im[::-1], 0, 1) * 255 + .5).astype(np.uint8)); i = i.resize((size, size), Image.LANCZOS) if size != S else i; i.save(f'{OUT}/{n}.webp', quality=qual, method=6); print(n, os.path.getsize(f'{OUT}/{n}.webp') // 1024, 'kB')
+def save(n, im, size, qual): i = Image.fromarray((np.clip(im[::-1], 0, 1) * 255 + .5).astype(np.uint8)); i = i.resize((size, size), Image.LANCZOS) if size != S else i; i.save(f'{OUT}/duiker-{n}.webp', quality=qual, method=6); print(n, os.path.getsize(f'{OUT}/duiker-{n}.webp') // 1024, 'kB')
 nv_ = nor[vol]; nv_[om_ | is_('glas')] = (.5, .5, 1); nor[vol] = nv_; nor[~vol] = (.5, .5, 1); save('kleur', srgb(pad(full(C))), S, 84); save('normaal', pad(nor), S, 88); save('stof', pad(np.dstack([full(G), full(LICHT), np.where(vol, ao, 1)])), S // 2, 84)

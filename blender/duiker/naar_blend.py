@@ -1,8 +1,8 @@
 """Zet de uitvoer terug in een net .blend-bestand: model, ingepakte texturen, skelet en gewichten. Gebruik: python naar_blend.py <werkmap> <uit.blend>"""
 import sys, os, bpy, numpy as np
-W, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]); T = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uit'); b = open(T + '/duiker.bin', 'rb').read(); n, m = np.frombuffer(b, np.uint32, 2); o = 8
+W, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]); T = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'uit'); b = open(T + '/duiker.bin', 'rb').read(); n, m = np.frombuffer(b, np.uint32, 2); o = 16
 def take(t, k): global o; a = np.frombuffer(b, t, k, o); o += a.nbytes; return a
-P = take(np.int16, n * 3).reshape(-1, 3) / 32767 * 2; U = take(np.uint16, n * 2).reshape(-1, 2) / 65535; I = take(np.uint16, m).reshape(-1, 3); N = take(np.int8, n * 3).reshape(-1, 3) / 127; K = take(np.uint8, n * 4).reshape(-1, 4); Q = take(np.uint8, n * 4).reshape(-1, 4) / 255
+P = take(np.int16, n * 3).reshape(-1, 3) / 32767 * 2; U = take(np.uint16, n * 2).reshape(-1, 2) / 65535; I = take(np.uint16, m).reshape(-1, 3); N = take(np.int8, n * 3).reshape(-1, 3) / 127; take(np.uint8, n); K = take(np.uint8, n * 4).reshape(-1, 4); Q = take(np.uint8, n * 4).reshape(-1, 4) / 255
 bpy.ops.wm.open_mainfile(filepath=W + '/duiker.blend'); ao = bpy.data.objects['skelet']; BN = ['hips', 'spine', 'chest', 'head', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'footL', 'finL', 'tipL', 'thighR', 'shinR', 'footR', 'finR', 'tipR', 'handL', 'handR']
 for x in list(bpy.data.objects):
     if x is not ao: bpy.data.objects.remove(x)

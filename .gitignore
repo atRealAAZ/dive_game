@@ -1,6 +1,5 @@
 node_modules
 dist
-dist-proef
 __pycache__
 *.log
 .DS_Store

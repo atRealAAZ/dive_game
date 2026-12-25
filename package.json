@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:proef": "tsc --noEmit && vite build --mode proef --outDir dist-proef",
     "preview": "vite preview",
     "check": "tsc --noEmit"
   },

@@ -3,7 +3,7 @@ import sys, os, bpy, numpy as np
 from mathutils import Vector
 W, T, OUT = sys.argv[1:4]; bpy.ops.wm.open_mainfile(filepath=W + '/duiker.blend'); sc = bpy.context.scene; L = bpy.data.objects['lichaam']; L.hide_render = False
 m = bpy.data.materials.new('duiker'); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']
-def tex(n, cs): i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(os.path.abspath(f'{T}/{n}.webp')); i.image.colorspace_settings.name = cs; return i
+def tex(n, cs): i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(os.path.abspath(f'{T}/duiker-{n}.webp')); i.image.colorspace_settings.name = cs; return i
 t.links.new(tex('kleur', 'sRGB').outputs[0], b.inputs['Base Color']); nm = t.nodes.new('ShaderNodeNormalMap'); t.links.new(tex('normaal', 'Non-Color').outputs[0], nm.inputs['Color']); t.links.new(nm.outputs[0], b.inputs['Normal'])
 sp = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(tex('stof', 'Non-Color').outputs[0], sp.inputs[0]); r = t.nodes.new('ShaderNodeMath'); r.operation = 'SUBTRACT'; r.inputs[0].default_value = 1.02; t.links.new(sp.outputs[0], r.inputs[1]); t.links.new(r.outputs[0], b.inputs['Roughness'])
 L.data.materials.clear(); L.data.materials.append(m); sc.cycles.samples = 24; sc.cycles.use_denoising = False; sc.view_settings.view_transform = 'AgX'; w = sc.world; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.35, .5, .6, 1)

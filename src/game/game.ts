@@ -3,6 +3,7 @@ import { Input } from '../core/input';
 import { Audio } from '../core/audio';
 import { clearSave, freshSave, loadSave, loadSettings, writeSave, writeSettings } from '../core/save';
 import { clamp, damp, lerp, smooth, v3 } from '../core/math';
+import { unpack } from '../render/assets';
 import { G, PL } from '../render/materials';
 import { Environment } from '../render/environment';
 import { Post } from '../render/post';
@@ -58,7 +59,7 @@ export class Game {
 
   /** Bouwt de wereld in stukjes op, zodat de laadbalk soepel loopt. */
   async load() {
-    const nap = () => new Promise<void>((f) => { if (document.hidden) setTimeout(f, 0); else requestAnimationFrame(() => f()); }); await nap(); let c = performance.now();
+    const nap = () => new Promise<void>((f) => { if (document.hidden) setTimeout(f, 0); else requestAnimationFrame(() => f()); }); await Promise.all([nap(), unpack()]); let c = performance.now();
     this.env = new Environment({ snow: 2600 }); this.w = new Terrain(); for (const k of this.w.build()) if (performance.now() - c > 24) { this.ui.load(k * 0.72); await nap(); c = performance.now(); }
     this.ui.load(0.74); await nap(); this.st = new Structures(this.w); this.ui.load(0.8); await nap(); this.flora = new Flora(this.w, this.st.clear); this.st.firm(); this.ui.load(0.86); await nap(); this.fauna = new Fauna(this.w, this.flora);
     this.shark = new Shark(); this.squid = new Squid(); this.colossus = new Colossus(); await nap(); this.p = new Player(this.w, this.env.bubbles);

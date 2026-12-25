@@ -232,7 +232,8 @@ np.savez(W + '/bak.npz', nor=nor[..., :3].astype(np.float16), id=pid[..., 0], po
 nl = len(me.loops); vi = np.empty(nl, np.int32); me.loops.foreach_get('vertex_index', vi); uv = np.empty(nl * 2, np.float32); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); vn = np.empty(nv * 3, np.float32); me.vertex_normals.foreach_get('vector', vn); vn = vn.reshape(-1, 3)
 qu = np.clip(np.round(uv * 65535), 0, 65535).astype(np.uint16); key, first, inv = np.unique(np.column_stack([vi, qu]), axis=0, return_index=True, return_inverse=True); s = vi[first]; K, Q = zip(*[top4(w) for w in WT]); st = np.cumsum([0] + [len(w) for w in WT]); g = st[deel] + nr; K, Q, gl = np.concatenate(K)[g], np.concatenate(Q)[g], np.concatenate(GL)[g]
 q8 = np.round(Q * 255).astype(int); q8[:, 0] += 255 - q8.sum(1); assert len(s) < 65536 and len(inv) == len(me.polygons) * 3
-buf = b''.join([np.array([len(s), len(inv)], np.uint32).tobytes(), np.round(co[s] / 2 * 32767).astype(np.int16).tobytes(), qu[first].tobytes(), inv.ravel().astype(np.uint16).tobytes(), np.round(vn[s] * 127).astype(np.int8).tobytes(), K[s].astype(np.uint8).tobytes(), q8[s].astype(np.uint8).tobytes(), np.round(gl[s] * 20).astype(np.uint8).tobytes()])
+# kop: punten, hoeken, vlaggen (1 = skelet), maat; daarna de rijen in de volgorde van src/render/assets.ts
+buf = b''.join([np.array([len(s), len(inv), 1], np.uint32).tobytes(), np.array([2], np.float32).tobytes(), np.round(co[s] / 2 * 32767).astype(np.int16).tobytes(), qu[first].tobytes(), inv.ravel().astype(np.uint16).tobytes(), np.round(vn[s] * 127).astype(np.int8).tobytes(), np.round(gl[s] * 20).astype(np.uint8).tobytes(), K[s].astype(np.uint8).tobytes(), q8[s].astype(np.uint8).tobytes()])
 open(W + '/duiker.bin', 'wb').write(buf); print('uitvoer', len(s), 'punten', len(buf) // 1024, 'kB')
 pick([L, ao], ao)
 bpy.ops.wm.save_as_mainfile(filepath=W + '/duiker.blend')

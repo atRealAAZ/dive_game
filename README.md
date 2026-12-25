@@ -110,11 +110,10 @@ node tools/play.mjs /tmp/uit tools/full.mjs
 
 Wil je iets bijstellen? `src/world/layout.ts` bevat alle plekken, `src/creatures/species.ts` alle soorten, en bovenin `src/player/player.ts` staan de zwemsnelheden.
 
-## Proef: duiker uit Blender
+## Modellen uit Blender
 
-De gewone game (`npm run build`) maakt alles in code. Daarnaast staat er een proef met een duiker die in Blender is gebouwd.
+De wereld en de meeste dieren maakt het spel zelf, in code. De modellen die je vaak van dichtbij ziet komen uit Blender en zitten als kleine bestanden in `blender/uit`: per model een `.bin` (vorm, skelet, zwembeweging) en drie texturen (kleur, reliëf, glans). `src/render/assets.ts` pakt ze uit bij het laden; ze zitten in hetzelfde HTML-bestand, dus ook dan is er geen internet nodig.
 
-- `npm run build:proef` maakt `dist-proef/index.html`; toets `B` wisselt tussen de oude en de nieuwe duiker (`?duiker=oud` start met de oude).
-- `proef/duiker/maak.sh <werkmap>` maakt het model opnieuw: `lichaam.py` (sculptuur en plooien), `bouw.py` (Blender: uitrusting, skelet, bakken) en `schilder.py` (kleur, glans, slijtage). `beeld.py` maakt een proefrender en `naar_blend.py` een net `.blend`-bestand. Nodig: Python 3.13 met `bpy numpy scipy scikit-image pillow`.
-- Het resultaat staat in `proef/duiker/uit` en wordt door `src/player/proef.ts` aan het bestaande skelet gehangen, met twee extra polsgewrichten.
-- `tools/duiker.mjs` maakt vergelijkingsbeelden (`JOB=dicht,achter,zij,voor,sprint,diep,banden`).
+- `blender/duiker/maak.sh <werkmap>` maakt de duiker opnieuw: `lichaam.py` (sculptuur en plooien), `bouw.py` (Blender: uitrusting, skelet, bakken) en `schilder.py` (kleur, glans, slijtage). `beeld.py` maakt een proefrender en `naar_blend.py` een net `.blend`-bestand.
+- Nodig: Python 3.13 met `bpy numpy scipy scikit-image pillow`.
+- `tools/kijk.mjs` zet modellen in het spel voor de camera, bijvoorbeeld `JOB=duiker.dicht,manta.voor,dover.bek`.
