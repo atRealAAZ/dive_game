@@ -48,6 +48,7 @@ npm run dev
 
 - **Samengedrukte diepte.** De wereld is 445 meter diep in zwemafstand; de dieptemeter rekent dat om naar 10.900 meter.
 - **Eén doorlopende wereld.** Het terrein is een afstandsveld dat bij het laden wordt berekend. Daardoor zijn grotten, bogen en overhangen mogelijk, zonder laadschermen onderweg.
+- **Wat stevig oogt, is stevig.** De duiker botst op de echte vorm van bouwwerken, wrakken en het skelet, op koraal, sponzen, waaiers en paddenstoelen, en op dieren groter dan een hand. Je glijdt eromheen, en dieren wijken zelf ook een beetje. Kelp, gras en dunne sprieten zijn zacht en buigen weg; de lichtbundels zijn licht. De camera en de vissen gebruiken eenvoudiger vormen, want dat scheelt rekenwerk.
 - **Alles in code.** Modellen, texturen, animaties, muurschilderingen en geluid ontstaan bij het opstarten. De enige bibliotheek is Three.js.
 - **Verzamelde lichtjes.** Elke ontdekte soort geeft een lichtje dat met je meezwemt. Het is een woordloze teller, en het einde bouwt erop voort.
 - **Grote dieren in het logboek.** De haai, de reuzeninktvis en de Slaper krijgen een plek na een ontmoeting, maar tellen niet mee voor de heiligdommen.
@@ -89,6 +90,7 @@ node tools/play.mjs /tmp/uit tools/full.mjs
 | Script | Controleert |
 | --- | --- |
 | `test.mjs` | geheimen, rustpunten, druk, lichtspoor, automatische kwaliteit |
+| `botsen.mjs` | bouwwerken, koraal en dieren houden je tegen, en je zit nergens vast |
 | `wonders.mjs` | raadsels, meeliften, stromingen en de grote momenten |
 | `dover.mjs` | het monster: eerlijk, te winnen, netjes na flauwvallen of weggaan |
 | `pad.mjs` | gamepad, ook in de menu's |

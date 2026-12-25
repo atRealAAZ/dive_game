@@ -5,7 +5,7 @@
   let path = [], goal = null, plan = 0, stuck = 0, lastP = g.p.pos.clone(), faints = 0, n = { sp: 0, sh: 0, rel: 0 }, wasFaint = false, lampT = 0, dodge = 0, side = 1, avoid = {}, watchT = 0, st = {}, hold = 0;
   const N = g.nodes, want = { tour: true };
   const aim = (to, k = 0.14) => { const d = to.clone().sub(g.p.cam.position).normalize(), yaw = Math.atan2(d.x, d.z), pit = Math.asin(Math.max(-0.99, Math.min(0.99, d.y))); let dy = yaw - g.p.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.p.yaw += dy * k; g.p.pitch += (pit - g.p.pitch) * k; return Math.abs(dy) + Math.abs(pit - g.p.pitch); };
-  const swim = (to) => { const d = to.clone().sub(g.p.pos), l = d.length(); const a = g.p.cam.position; const t = g.p.pos.clone().add(d.normalize().multiplyScalar(30)); const e = Math.atan2(d.x, d.z); let dy = e - g.p.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.p.yaw += dy * 0.12; g.p.pitch += (Math.asin(Math.max(-0.99, Math.min(0.99, d.y))) - g.p.pitch) * 0.12; void a; void t; key('KeyW', Math.abs(dy) < 1.2); return l; };
+  const swim = (to) => { const d = to.clone().sub(g.p.pos), l = d.length(); d.normalize(); const e = Math.atan2(d.x, d.z); let dy = e - g.p.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.p.yaw += dy * 0.12; g.p.pitch += (Math.asin(Math.max(-0.99, Math.min(0.99, d.y))) - g.p.pitch) * 0.12; key('KeyW', Math.abs(dy) < 1.2); return l; };
   const routeTo = (node, pos) => { const p = g.p.pos, a = g.nav.nearest(p, (q) => g.w.visible(p, q, 0.5)); path = g.nav.route(a, node).map((k) => N[k].clone()); if (pos) path.push(pos); while (path.length > 1 && g.w.visible(p, path[1], 0.7)) path.shift(); };
   // De Dover: naar de zwaaiende duiker, uitval ontwijken, en dan durven kijken.
   let fs = '', fside = 1; const fight = (dt) => {

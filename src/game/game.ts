@@ -23,6 +23,7 @@ import { Shadows } from '../render/shadow';
 import { Beam } from '../render/beam';
 import { Streams } from '../world/streams';
 import { Moments, type Mount } from './moments';
+import { Bodies } from './bodies';
 import { UI } from './ui';
 
 /** Veilige diepte per pak (y). Dieper mag, maar niet lang. */
@@ -41,7 +42,7 @@ export class Game {
   prog: Record<string, number> = {}; watching: Animal | null = null; private tickAt = 0; private calmFor = 0;
   wake = 0; private wk = 0; private wakeI = -1; private idle = 0; private wispT = 0; private wisp: { p: THREE.Vector3; path: THREE.Vector3[]; i: number; life: number } | null = null; goalName = ''; nodes = NODES; nav = { nearest, route };
   private q = 0; private qCap = 0; private frames: number[] = []; private last = 0; private lastTick = 0; private good = 0; private trail: number[] = []; private hold = 0; stats = { fps: 0, calls: 0, tris: 0, ms: 0 }; overlay = false; debug = new URLSearchParams(location.search).has('debug'); god = false; auto = true;
-  private stall = 0; private rideW = 0; private rideP = v3(); private overT = 0; private wayT = 0; private wayP: THREE.Vector3 | null = null; riding: Mount | null = null; rideT = 0;
+  private bodies = new Bodies(); private stall = 0; private rideW = 0; private rideP = v3(); private overT = 0; private wayT = 0; private wayP: THREE.Vector3 | null = null; riding: Mount | null = null; rideT = 0;
   private lampHint = 0; private moved = 0; private titleT = 0; private near8: { pos: THREE.Vector3; color: THREE.Color; r: number; k: number }[] = []; private seen: Set<string> = new Set();
 
   constructor(private canvas: HTMLCanvasElement, root: HTMLElement) {
@@ -59,7 +60,7 @@ export class Game {
   async load() {
     const nap = () => new Promise<void>((f) => { if (document.hidden) setTimeout(f, 0); else requestAnimationFrame(() => f()); }); await nap(); let c = performance.now();
     this.env = new Environment({ snow: 2600 }); this.w = new Terrain(); for (const k of this.w.build()) if (performance.now() - c > 24) { this.ui.load(k * 0.72); await nap(); c = performance.now(); }
-    this.ui.load(0.74); await nap(); this.st = new Structures(this.w); this.ui.load(0.8); await nap(); this.flora = new Flora(this.w, this.st.clear); this.ui.load(0.86); await nap(); this.fauna = new Fauna(this.w, this.flora);
+    this.ui.load(0.74); await nap(); this.st = new Structures(this.w); this.ui.load(0.8); await nap(); this.flora = new Flora(this.w, this.st.clear); this.st.firm(); this.ui.load(0.86); await nap(); this.fauna = new Fauna(this.w, this.flora);
     this.shark = new Shark(); this.squid = new Squid(); this.colossus = new Colossus(); await nap(); this.p = new Player(this.w, this.env.bubbles);
     this.p.onExhale = () => this.audio.breathe(this.strain, true); this.p.onDash = () => this.audio.dash(); this.p.onKick = (at, n) => { this.audio.kick(); for (let i = 0; i < 16; i++) this.motes.add(at, G.uFogUp.value, { v: n.clone().multiplyScalar(1.5).add(v3((Math.random() - 0.5) * 3, Math.random() * 1.6, (Math.random() - 0.5) * 3)), life: 1.5, s: 0.32, spread: 0.3, k: 0.22 }); }; this.ending = new Ending(this); await nap(); this.foe = new Foe(this); this.streams = new Streams(this.w); this.moments = new Moments(this); this.album = new Album(this.env);
     this.ctx = { w: this.w, p: this.p, t: 0, safe: false, hurt: (k, from, f) => this.hit(k, from, f), cue: (who, c2, pos) => { this.audio.cue(who, c2, pos, this.p.cam); if (c2 === 'charge') this.p.shake = Math.max(this.p.shake, 0.25); if (c2 === 'miss') { this.p.shake = Math.max(this.p.shake, 0.4); this.met(who); } if (c2 === 'warn' && who === 'shark') this.hint('dash2', '<b>Shift</b> wegschieten'); if ((c2 === 'warn' && who === 'squid') || (c2 === 'near' && who === 'colossus')) this.hint('dark' + who, '<b>F</b> lamp uit'); } };
@@ -113,7 +114,7 @@ export class Game {
     if (this.wake > 0) { this.wake -= dt; p.control = 0.15; const h = this.st.shrines[this.wakeI]; p.vel.lerp(h.standing.clone().add(v3(0, 0.6, 0)).sub(p.pos).multiplyScalar(0.6).clampLength(0, 2), damp(2, dt)); if (this.wake <= 0) { p.control = 1; this.wakeI = -1; } } else if (this.faint <= 0 && !E.on) p.control = playing ? this.foe.control : 1;
     if (this.faint > 0) p.control = 0; if (E.on) E.pre(dt); this.current(dt);
     if (inp && inp.hit('KeyF') && this.foe.lampLock) this.audio.click(false); else if (inp && inp.hit('KeyF')) { p.lamp = !p.lamp; this.audio.click(p.lamp); this.lampHint = -1; if (!this.save.hints.includes('lamp')) this.save.hints.push('lamp'); }
-    const fear = this.danger; p.breathRate = 1 + this.strain * 1.7 + fear * 0.6; p.update(dt, inp, this.strain); if (E.on) E.post(dt); else this.wakeCam(dt); if (playing && !E.on) { this.foe.update(dt); this.moments.update(dt); } else if (E.on) this.foe.idle(dt);
+    this.bodies.update(dt, this); const fear = this.danger; p.breathRate = 1 + this.strain * 1.7 + fear * 0.6; p.update(dt, inp, this.strain); if (E.on) E.post(dt); else this.wakeCam(dt); if (playing && !E.on) { this.foe.update(dt); this.moments.update(dt); } else if (E.on) this.foe.idle(dt);
     if (playing && !E.on) { this.press(dt); this.guide(dt); this.pointer(dt); this.ride(dt); this.discover(dt); this.places(dt); this.teach(dt, inp!); }
     // bedreigingen
     const th = this.active(), fo = (this.foe.on && this.foe.state !== 'lure') || this.moments.chase.on ? this.foe.body.pos : null, scare = fo ?? (th && th.danger > 0.12 ? th.pos : null); const c = this.ctx; c.safe = this.safe() || this.wake > 0 || this.faint > 0; const run = playing && !E.on;

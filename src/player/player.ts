@@ -4,6 +4,7 @@ import { clamp, damp, lerp, lookQuat, smooth, v3 } from '../core/math';
 import type { Terrain, Hit } from '../world/terrain';
 import type { Input } from '../core/input';
 import type { Bubbles } from '../render/environment';
+import type { Body, Touch } from '../world/solids';
 
 const CRUISE = 5.6, DASH = 13.5;
 
@@ -80,17 +81,8 @@ export class Player {
     // verplaatsing in kleine stapjes, met wegduwen van rots
     const step = v3().copy(this.vel).add(this.push), n = Math.max(1, Math.ceil(step.length() * dt / 0.35)); step.multiplyScalar(dt / n);
     const R = 0.62;
-    for (let i = 0; i < n; i++) {
-      this.pos.add(step);
-      for (let j = 0; j < 2; j++) {
-        this.world.query(this.pos, this.hit);
-        if (this.hit.d < R) {
-          this.pos.addScaledVector(this.hit.n, R - this.hit.d + 0.002);
-          const v = this.vel.dot(this.hit.n); if (v < 0) this.vel.addScaledVector(this.hit.n, -v * 1.02);
-          const q = this.push.dot(this.hit.n); if (q < 0) this.push.addScaledVector(this.hit.n, -q);
-        }
-      }
-    }
+    for (let i = 0; i < n; i++) { this.pos.add(step); this.collide(R, dt / n); }
+    this.limbs(dt);
     if (this.pos.y > -0.75) { this.pos.y = -0.75; if (this.vel.y > 0) this.vel.y *= 0.5; }
 
     // lichaam: draait vloeiend naar de zwemrichting, kantelt mee in bochten
@@ -131,6 +123,31 @@ export class Player {
     this.camera(dt, speed, D);
     const a = v3(0, 0.2, 0.0).applyQuaternion(this.quat).add(r.position), b = v3(0, 0.25, -1).applyQuaternion(this.quat);
     this.diver.ribbon.update(dt, a, b, this.t, this.cam.position);
+  }
+  private tch: Touch = { pen: 0, n: v3(), body: null }; private dv = v3(); touched = 0; bumped: Body | null = null;
+  /** Wat zit het diepst in deze bol: rots, bouwwerk, koraal of dier? */
+  private deepest(p: THREE.Vector3, R: number) {
+    const h = this.world.query(p, this.hit), t = this.tch; t.body = null; t.pen = Math.max(0, R - h.d); if (t.pen > 0) t.n.copy(h.n);
+    return this.world.solids.touch(p, R, t, !this.mount, !this.mount);
+  }
+  /** Het lijf wegduwen van alles wat stevig is; je glijdt erlangs in plaats van te blijven haken. */
+  private collide(R: number, dt: number) {
+    this.bumped = null; for (let j = 0; j < 4; j++) {
+      const t = this.deepest(this.pos, R), b = t.body; if (t.pen <= 0) return; this.touched = this.t; const n = t.n;
+      if (!b) {
+        this.pos.addScaledVector(n, t.pen + 0.002); const v = this.vel.dot(n); if (v < 0) this.vel.addScaledVector(n, -v * 1.02); const q = this.push.dot(n); if (q < 0) this.push.addScaledVector(n, -q);
+      } else {
+        // een dier: het wijkt zelf ook een beetje, en neemt jou mee opzij. Zacht dier: je zakt er een stukje in weg.
+        this.bumped = b; const bv = b.v.dot(n), rel = this.vel.dot(n) - bv, max = (4 + Math.max(0, bv)) * dt, d = Math.min(t.pen, max) * (1 - b.soft * 0.8); if (b.owner) { b.owner.pos.addScaledVector(n, -d * b.give); b.c.addScaledVector(n, -d * b.give); }
+        this.pos.addScaledVector(n, d * (1 - b.give)); if (rel < 0) this.vel.addScaledVector(n, -rel * (1 - b.soft) * (1 - b.give * 0.5)); break;
+      }
+    }
+    // rots heeft altijd het laatste woord, ook als een dier je ertegenaan duwt
+    const h = this.world.query(this.pos, this.hit); if (h.d < R) this.pos.addScaledVector(h.n, R - h.d + 0.002);
+  }
+  /** Ook hoofd en benen raken dingen, niet alleen het midden. */
+  private limbs(dt: number) {
+    const a = this.dv, k = Math.min(1, dt * 14); for (const [z, r] of [[0.62, 0.36], [-0.75, 0.34], [-1.35, 0.26]]) { a.set(0, 0, z).applyQuaternion(this.quat).add(this.pos); const t = this.deepest(a, r); if (t.pen <= 0) continue; this.touched = this.t; this.pos.addScaledVector(t.n, t.pen * k * (t.body ? 1 - t.body.soft : 1)); if (z > 0) { const v = this.vel.dot(t.n) - (t.body ? t.body.v.dot(t.n) : 0); if (v < 0) this.vel.addScaledVector(t.n, -v * 0.5); } }
   }
   letGo() { if (!this.mount) return; this.vel.copy(this.mount.d).multiplyScalar(this.mount.v).add(v3(0, 1.6, 0)); this.mount = null; this.freeAt = this.t + 3; }
   private camera(dt: number, speed: number, D: number) {

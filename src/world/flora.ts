@@ -7,6 +7,11 @@ import type { Terrain } from './terrain';
 type Kind = 'kelp' | 'grass' | 'branch' | 'brain' | 'fan' | 'table' | 'tubes' | 'anem' | 'pebble' | 'star' | 'whip' | 'gorg' | 'vase' | 'crin' | 'polyp' | 'cap' | 'worm' | 'thread' | 'crystal' | 'fern' | 'reed' | 'tree' | 'orbs' | 'dot';
 interface Def { g: THREE.BufferGeometry[]; o: MatOpts; far: number }
 
+/** Stevige soorten: hoe ver de botsvorm uitsteekt voorbij het drukste deel van de plant. De rest is zacht en buigt weg. */
+const FIRM: Partial<Record<Kind, number>> = { branch: 1.3, brain: 1.3, table: 1.5, tubes: 1.2, fan: 1.25, gorg: 1.2, vase: 1.2, cap: 1.15, crystal: 1.2, pebble: 1.3, orbs: 1.2 };
+/** Past een ronde vorm om een model: het midden en de halve maten van de middelste 80 procent. */
+const fit = (g: THREE.BufferGeometry, k: number) => { const P = g.attributes.position, a = [0, 1, 2].map((d) => { const l = new Float32Array(P.count); for (let i = 0; i < P.count; i++) l[i] = P.getComponent(i, d); l.sort(); return [l[Math.floor(P.count * 0.1)], l[Math.floor(P.count * 0.9)]]; }); return { c: v3(...(a.map(([p, q]) => (p + q) / 2) as [number, number, number])), h: v3(...(a.map(([p, q]) => ((q - p) / 2) * k) as [number, number, number])) }; };
+
 const HEAVY = new Set(['branch', 'brain', 'tubes', 'fan']);
 const swayY = (h: number) => (p: THREE.Vector3) => clamp(p.y / h);
 const grad = (a: number, b: number, g0 = 0, g1 = 0): Paint => (_u, v) => [mixRGB(hex(a), hex(b), v), g0 + (g1 - g0) * v];
@@ -84,7 +89,7 @@ export class Flora {
   count = 0; anemones: THREE.Vector3[] = [];
 
   constructor(world: Terrain, clear: Clear[]) {
-    const defs = models(); Mesher.lod = 0.5; const low = models(); Mesher.lod = 1; const r = rng(2024), items = new Map<string, Item[]>();
+    const defs = models(); Mesher.lod = 0.5; const low = models(); Mesher.lod = 1; const r = rng(2024), items = new Map<string, Item[]>(), fits = new Map<string, { c: THREE.Vector3; h: THREE.Vector3 }>();
     const P = v3(), N = v3(), Q = new THREE.Quaternion(), Y = v3(0, 1, 0), S = v3(), T = v3();
     const put = (k: Kind, s: number, align: number, c: RGB, ds = 0.35, sink = 0.05, jit = 0.9) => {
       for (const q of clear) if (Math.hypot(q.x - P.x, q.z - P.z) < q.r && Math.abs(q.y - P.y) < q.r + 6) return;
@@ -97,6 +102,7 @@ export class Flora {
       let l = items.get(id); if (!l) items.set(id, (l = []));
       l.push({ k, v, m: new THREE.Matrix4().compose(p, Q, S.set(sc, sc, sc)), c: mul(c, b), p: r() * TAU });
       if (k === 'anem') this.anemones.push(p);
+      const firm = FIRM[k]; if (firm) { let e = fits.get(k + v); if (!e) fits.set(k + v, (e = fit(defs[k].g[v], firm))); world.solids.blob(e.c.clone().multiplyScalar(sc).applyQuaternion(Q).add(p), Q, e.h.clone().multiplyScalar(sc)); }
       if (k === 'tree') world.colliders.capsule(p, p.clone().add(v3(0, 13 * sc, 0)), 0.45 * sc);
     };
     const pick = (a: RGB[], q = r()) => a[Math.min(a.length - 1, Math.floor(q * a.length))];

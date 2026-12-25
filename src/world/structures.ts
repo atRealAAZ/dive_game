@@ -286,6 +286,12 @@ export class Structures {
     m.tube([v3(0.6, 0.35, 0.8), v3(1.25, 0.5, 0.8), v3(1.35, -0.4, 0.85), v3(1.3, -2.6, 0.9), v3(1.6, -4.6, 1.2), v3(1.35, -6.2, 1.0)], () => 0.028, { paint: 0xff5a36, glow: 0.06, sway: (p) => clamp(-p.y / 7) }, 5, 40); // het afgescheurde lint
     const b = new THREE.Mesh(m.build(), mat({ double: true, sway: [0.5, 0.5, 0.5] })); g.add(b); g.position.set(1.5, 0.05, 131); g.rotation.y = 0.5; g.userData.home = g.position.clone(); return g;
   }
+  /** Alles wat vast staat wordt voor de duiker zo stevig als het eruitziet. Licht, linten en het bootje (dat deint) niet. */
+  firm() {
+    this.group.updateMatrixWorld(true); const S = this.w.solids, b = this.boat;
+    this.group.traverse((o) => { const m = o as THREE.Mesh, mt = m.material as UMat; if (!m.isMesh || mt.transparent || (mt.defines && 'SWAY' in mt.defines)) return; S.mesh(m); }); S.done();
+    S.blob(v3(0, 0.05, 0).applyMatrix4(b.matrixWorld), b.quaternion, v3(1.05, 0.7, 2.6));
+  }
   update(dt: number, t: number, p: THREE.Vector3, tier: number, heart: number) {
     for (const s of this.shrines) { s.update(dt, t, s.pos.distanceTo(p)); s.mural.update(dt, p); }
     for (const r of this.rests) r.update(dt, t, r.pos.distanceTo(p)); for (const r of this.relics) r.update(dt, t, r.pos.distanceTo(p));

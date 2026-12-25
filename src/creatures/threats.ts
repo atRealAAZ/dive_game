@@ -115,6 +115,8 @@ export class Colossus extends Threat {
     const mt = mat({ double: true, shiny: true, glow: 0.06, skin: [2, 2] }), geo = m.build(); this.mats.push(mt); this.mesh = new THREE.SkinnedMesh(geo, mt); MODELS.slaper = () => ({ geo, o: { double: true, shiny: true }, size: 75 }); this.mesh.frustumCulled = false; this.group.add(this.mesh); this.mesh.bind(new THREE.Skeleton(this.bones), new THREE.Matrix4());
     this.reset();
   }
+  /** De stevige delen van het lijf, van kop tot staart. */
+  hull(f: (i: number, p: THREE.Vector3, q: THREE.Quaternion, h: number[]) => void) { const W = [4.2, 5.2, 5.1, 4.6, 3.9, 3.1, 2.4, 1.7, 1.1, 0.6]; for (let k = 0; k < W.length; k++) { const b = this.bones[k * 3 + (k ? 0 : 1)]; f(k, b.position, b.quaternion, [W[k] * 0.92, W[k] * (k ? 0.72 : 0.5), 5.4]); } }
   reset(p = Colossus.PATH[4], d = v3(-1, 0, 0)) { this.pos.copy(p); this.dir.copy(d); this.wp = 5; this.hist = []; for (let i = 0; i < NB * SEG * 2 + 8; i++) this.hist.push(p.clone().addScaledVector(d, -i * 0.5)); this.go('patrol'); this.danger = 0; }
   update(dt: number, c: Ctx, on: boolean) {
     this.st += dt; const P = c.p.pos, d = this.pos.distanceTo(P), lamp = c.p.lampK > 0.5; let want = 0, jaw = 0.04 + 0.03 * Math.sin(c.t * 0.5), inh = 0; const vis = on || this.script !== null; this.group.visible = vis; if (!vis) { G.uDark.value.w = 1; this.danger = 0; return; }

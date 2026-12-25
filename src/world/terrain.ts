@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { context, field, height, abyssFloor } from './field';
 import { Colliders } from './colliders';
+import { Solids } from './solids';
 import { noise2, noise3, fbm2, smooth, clamp } from '../core/math';
 import { G, mat } from '../render/materials';
 
@@ -17,7 +18,7 @@ export class Terrain {
   group = new THREE.Group();
   chunks = new Map<number, Chunk>();
   solid = new Set<number>();
-  colliders = new Colliders();
+  colliders = new Colliders(); solids = new Solids();
   material = mat({ terrain: true });
   triangles = 0;
 
